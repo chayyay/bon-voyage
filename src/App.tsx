@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Globe, { type GlobeInstance } from "globe.gl";
+import DestinationScene3D from "./DestinationScene3D";
 import {
   fileToDataUrl,
   makeId,
@@ -197,24 +198,15 @@ function DestinationDiorama({ feature, onBack, openScrapbook }: { feature: Count
       ? [["temple", "BOROBUDUR", "JAVA"], ["palms", "BALI", "BALI"], ["volcano", "BROMO", "JAVA"]]
       : name === "France"
         ? [["tower", "EIFFEL", "PARIS"], ["village", "PROVENCE", "SOUTH"], ["mountain", "ALPS", "EAST"]]
-        : [["pin", name, "EXPLORE"], ["village", "OLD TOWN", "DISCOVER"], ["mountain", "LANDSCAPE", "WANDER"]];
+        : name === "Italy"
+          ? [["colosseum", "COLOSSEUM", "ROME"], ["village", "VENICE", "NORTH"], ["mountain", "TUSCANY", "CENTRAL"]]
+          : name === "Greece"
+            ? [["temple", "ACROPOLIS", "ATHENS"], ["village", "SANTORINI", "CYCLADES"], ["palms", "AEGEAN SEA", "ISLANDS"]]
+            : [["pin", name, "EXPLORE"], ["village", "OLD TOWN", "DISCOVER"], ["mountain", "LANDSCAPE", "WANDER"]];
   return <div className="destination-view">
     <div className="destination-nav"><button onClick={onBack}><Icon name="back"/> Earth</button><span>MINIATURE ATLAS · {name.toUpperCase()}</span></div>
-    <div className="diorama">
-      <div className="diorama-sun"/><div className="diorama-cloud cloud-one"/><div className="diorama-cloud cloud-two"/>
-      <div className="terrain-ridge"><i/><i/><i/><i/></div>
-      <div className="terrain-lake"><span/><span/></div>
-      <div className="terrain-river"/>
-      <div className="mini-forest forest-left">{Array.from({ length: 7 }, (_, index) => <i key={index}/>)}</div>
-      <div className="mini-forest forest-right">{Array.from({ length: 5 }, (_, index) => <i key={index}/>)}</div>
-      <CountryOutline feature={feature}/>
-      <div className={`landmarks landmarks-${name.toLowerCase()}`}>
-        {scene.map(([kind, label, place], index) => <button className={`landmark landmark-${index + 1} ${location === index ? "active" : ""}`} key={label} onClick={() => setLocation(index)}>
-          <span className={`landmark-art ${kind}`}>{kind === "mountain" || kind === "volcano" ? "△" : kind === "tower" ? "♜" : kind === "palms" ? "♧" : kind === "temple" || kind === "pagoda" ? "⌂" : "▥"}</span>
-          <b>{label}</b><small>{place}</small>
-        </button>)}
-      </div>
-      <div className="route route-a"/><div className="route route-b"/>
+    <div className="diorama diorama-3d">
+      <DestinationScene3D country={name} onSelect={setLocation} />
       {location !== null && <div className="location-popover"><Photo quadrant={(location + (data?.photo || 0)) % 4}/><div><span>{scene[location][2]}</span><h3>{scene[location][1]}</h3><p>{location === 0 ? "A landmark worth slowing down for." : location === 1 ? "Saved from a favorite day of the trip." : "A little corner of the journey to remember."}</p><button onClick={openScrapbook}>{data ? `${Math.max(2, data.memories - location * 9)} memories` : "Explore memories"} <Icon name="arrow" size={13}/></button></div><button className="location-close" onClick={() => setLocation(null)}><Icon name="close" size={13}/></button></div>}
     </div>
     <div className="country-card destination-card">
