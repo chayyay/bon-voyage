@@ -196,8 +196,7 @@ function getExploredPlaceGroups(data: AppData): ExploredPlaceGroup[] {
 
   return Array.from(groups.values())
     .map(group => ({ country: group.country, places: Array.from(group.places.values()), photo: group.photo, cover: group.cover }))
-    .filter(group => group.places.length > 0)
-    .sort((a, b) => a.country.localeCompare(b.country));
+    .filter(group => group.places.length > 0);
 }
 
 function featureCenter(feature?: CountryFeature) {
@@ -792,6 +791,7 @@ function Profile({ data, open, renameCollection, openPlaces, openCollection }: {
   const photoCount = data.trips.reduce((total, trip) => total
     + (trip.cover ? 1 : 0)
     + trip.memories.filter(memory => Boolean(memory.media) && memory.mediaType !== "video").length, 0);
+  const availableMemoryIds = new Set(data.trips.flatMap(trip => trip.memories.map(memory => memory.id)));
 
   return <div className="screen profile-screen">
     <AppHeader title="Profile" eyebrow="YOUR TRAVEL IDENTITY" action={<button className="round-button create-trigger" onClick={() => open("create")} aria-label="Create something new"><Icon name="plus" size={23}/></button>}/>
@@ -818,7 +818,7 @@ function Profile({ data, open, renameCollection, openPlaces, openCollection }: {
         {data.collections.map(collection => <div className="collection-card" key={collection.id}>
           <button type="button" className="collection-open" onClick={() => openCollection(collection.id)}>
             <span className={"collection-icon " + collection.color}><Icon name="folder"/></span>
-            <div><b>{collection.name}</b><small>{collection.memoryIds?.length ?? 0} memories · Tap to open</small></div>
+            <div><b>{collection.name}</b><small>{(collection.memoryIds ?? []).filter(id => availableMemoryIds.has(id)).length} memories · Tap to open</small></div>
           </button>
           <button type="button" className="collection-rename" aria-label={"Rename " + collection.name} onClick={() => {
             const name = prompt("Rename this collection", collection.name);
