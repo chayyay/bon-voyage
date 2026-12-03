@@ -4,6 +4,7 @@ import html2canvas from "html2canvas";
 import DestinationScene3D, { getDestinationScene } from "./DestinationScene3D";
 import {
   countryCoverPhotos,
+  placeCoverPhotos,
   fileToDataUrl,
   makeId,
   type AppData,
@@ -211,7 +212,7 @@ function getExploredPlaceGroups(data: AppData): ExploredPlaceGroup[] {
     const current = group.places.get(placeKey);
     const incoming: ExploredPlace = {
       name: label,
-      ...(hasUsablePhoto(details?.photo) ? { photo: details!.photo } : {}),
+      ...(hasUsablePhoto(details?.photo) ? { photo: details!.photo } : placeCoverPhotos[label.toLowerCase()] ? { photo: placeCoverPhotos[label.toLowerCase()] } : {}),
       ...(details?.caption ? { caption: details.caption } : {}),
       ...(details?.note ? { note: details.note } : {}),
     };
@@ -1032,14 +1033,14 @@ function MemoryEditor({ memory, onSave, onClose }: { memory: Memory; onSave: (it
 }
 
 const scrapbookTemplates = [
+  "Photo Dump · Aesthetic Grid",
+  "Photo Dump · Torn Paper",
+  "Rustic Picnic Collage",
   "Vintage Postcard",
   "Summer Memories",
   "Film Camera Diary",
   "Pastel Travel Journal",
   "European Summer",
-  "Photo Dump · Aesthetic Grid",
-  "Photo Dump · Torn Paper",
-  "Rustic Picnic Collage",
 ];
 
 const scrapbookTemplatePreviews: Record<string, string> = {
@@ -1111,7 +1112,7 @@ function makeScrapbookTemplateLayout(trip: Trip, memories: Memory[], template: s
 
 function MagicBuilder({ trip, close, save }: { trip: Trip; close: () => void; save: (scrapbook: ScrapbookData) => void }) {
   const [selected, setSelected] = useState(trip.memories.map(item => item.id));
-  const [template, setTemplate] = useState(trip.scrapbook?.template || scrapbookTemplates[0]);
+  const [template, setTemplate] = useState(trip.scrapbook?.template || "Vintage Postcard");
   const [description, setDescription] = useState("");
   const [generated, setGenerated] = useState(false);
   const picked = trip.memories.filter(item => selected.includes(item.id));

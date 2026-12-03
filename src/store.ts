@@ -70,6 +70,15 @@ export const countryCoverPhotos: Record<string, string> = {
   indonesia: demoMemoryPhotos.ubud,
 };
 
+export const placeCoverPhotos: Record<string, string> = {
+  shibuya: demoMemoryPhotos.shibuya,
+  harajuku: demoMemoryPhotos.harajuku,
+  "shibuya crossing": demoMemoryPhotos.shibuyaCrossing,
+  montmartre: demoMemoryPhotos.montmartre,
+  ubud: demoMemoryPhotos.ubud,
+  "mount bromo": demoMemoryPhotos.mountBromo,
+};
+
 export const initialData: AppData = {
   profile: {
     name: "Alex Morgan",
