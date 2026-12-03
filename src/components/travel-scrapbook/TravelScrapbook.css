@@ -568,3 +568,488 @@
   .ts-workspace { grid-template-columns: minmax(0, 1fr) 310px; gap: 22px; }
   .ts-controls { padding: 18px; }
 }
+
+
+/* Story Studio art direction refresh — full-screen editor and tactile scrapbook layouts. */
+.ts-story-screen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 1000 !important;
+  width: 100vw;
+  height: 100dvh;
+  overflow: auto !important;
+  border-radius: 0 !important;
+  background: #f4efe7;
+}
+.ts-editor {
+  --ts-ink: #26352d;
+  --ts-muted: #81796f;
+  width: 100%;
+  max-width: 1480px;
+  min-height: 100%;
+  height: auto;
+  margin: 0 auto;
+  padding: 24px clamp(16px, 3.8vw, 58px) 38px;
+  overflow: visible;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(255,255,255,.8), transparent 24%),
+    radial-gradient(rgba(107, 88, 67, .035) .55px, transparent .7px) 0 0 / 6px 6px,
+    #f4efe7;
+}
+.ts-header {
+  max-width: 1320px;
+  margin: 0 auto 24px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #e3dace;
+}
+.ts-heading-row { gap: 15px; }
+.ts-close-button {
+  width: 44px;
+  height: 44px;
+  flex-basis: 44px;
+  background: #fffaf2;
+  border: 1px solid #e8dfd3;
+  box-shadow: 0 4px 12px rgba(65, 51, 39, .07);
+}
+.ts-eyebrow { color: #9b7b69; letter-spacing: .19em; }
+.ts-header h2 {
+  margin-top: 6px;
+  font-size: clamp(25px, 2.4vw, 35px);
+  letter-spacing: -.045em;
+}
+.ts-header-copy { font-size: 12px; color: #847a70; }
+.ts-header-actions { flex-direction: row; align-items: center; gap: 9px; }
+.ts-export-button, .ts-save-button {
+  min-height: 42px;
+  padding: 11px 17px;
+  border-radius: 999px;
+  font-size: 11px;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.ts-export-button:hover, .ts-save-button:hover { transform: translateY(-1px); box-shadow: 0 7px 16px rgba(44, 55, 43, .13); }
+.ts-export-button { background: #405d49; }
+.ts-save-button { background: #eab4c1; color: #543c43; }
+.ts-workspace {
+  max-width: 1320px;
+  margin: 0 auto;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: center;
+  gap: clamp(22px, 3vw, 42px);
+}
+.ts-preview-column { min-width: 0; }
+.ts-preview-backdrop {
+  min-height: min(78vh, 860px);
+  align-items: center;
+  padding: clamp(18px, 2.4vw, 34px);
+  border: 1px solid #e4dacf;
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 18% 18%, rgba(255,255,255,.94), transparent 28%),
+    radial-gradient(circle at 85% 80%, rgba(220, 203, 180, .25), transparent 32%),
+    repeating-linear-gradient(135deg, rgba(255,255,255,.13) 0 1px, transparent 1px 8px),
+    #e9e3d9;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.8);
+}
+.ts-stage {
+  width: min(100%, 410px);
+  border-radius: 3px;
+  box-shadow: 0 24px 62px rgba(47, 41, 34, .26), 0 3px 10px rgba(47, 41, 34, .12);
+}
+.ts-photo-placeholder {
+  background:
+    radial-gradient(circle at 20% 20%, rgba(255,255,255,.65), transparent 34%),
+    linear-gradient(145deg, #e5e8dc, #eee0d4);
+  color: #7a8475;
+  font-family: "Nothing You Could Do", cursive;
+  font-size: 3.2cqw;
+}
+.ts-preview-note { margin-top: 12px; font-size: 10px; letter-spacing: .03em; color: #8d8276; }
+
+/* Sage film strip — closer to a layered picnic scrapbook page. */
+.ts-stage--sage-film {
+  background: #a9bca0;
+  background-image:
+    radial-gradient(rgba(255,255,255,.12) .7px, transparent .9px) 0 0 / 5px 5px,
+    linear-gradient(135deg, #c9d0b8, #8fa68e);
+}
+.ts-sage-background > img { filter: saturate(.88) contrast(.96) brightness(.92); }
+.ts-sage-wash {
+  background:
+    linear-gradient(90deg, rgba(25, 38, 29, .23), transparent 66%),
+    linear-gradient(0deg, rgba(19, 31, 23, .22), transparent 45%);
+}
+.ts-sage-film {
+  width: 42%;
+  right: 3.8%;
+  top: 2.6%;
+  height: 94.5%;
+  padding: 2.4%;
+  gap: 2.1%;
+  background: #91aa94;
+  border: 1px solid rgba(255,255,255,.28);
+  box-shadow: 0 1.4cqw 3.4cqw rgba(31, 46, 35, .28);
+}
+.ts-sage-film::before {
+  position: absolute;
+  z-index: 5;
+  top: -1.2%;
+  left: 21%;
+  width: 60%;
+  height: 3.4%;
+  background: repeating-linear-gradient(45deg, #f8e9d8 0 2.1cqw, #d88c91 2.1cqw 3.5cqw);
+  content: "";
+  transform: rotate(-5deg);
+  box-shadow: 0 .4cqw .8cqw rgba(30, 30, 20, .12);
+}
+.ts-sage-film-photo {
+  border: 1.05cqw solid #f8f2e7;
+  background: #f8f2e7;
+  box-shadow: 0 .5cqw 1cqw rgba(34, 42, 32, .12);
+}
+.ts-sage-title {
+  top: 41%;
+  left: 4.4%;
+  max-width: 62%;
+  gap: 1.8cqw;
+}
+.ts-sage-script {
+  font-family: "Nothing You Could Do", "Segoe Script", cursive;
+  font-size: 10.7cqw;
+  font-weight: 700;
+  text-shadow: 0 .6cqw 1.8cqw rgba(20, 28, 22, .45);
+}
+.ts-sage-pill {
+  max-width: 100%;
+  padding: 2.4cqw 4cqw 2.7cqw;
+  border-radius: 1.6cqw 2.2cqw 1.7cqw 2cqw;
+  background: #edaebe;
+  color: #164b40;
+  font-family: "DM Sans", sans-serif;
+  font-size: 7.2cqw;
+  letter-spacing: -.07em;
+  box-shadow: 0 .7cqw 1.4cqw rgba(42, 33, 35, .16);
+}
+.ts-sage-location {
+  padding: 1.2cqw 2cqw;
+  border: 1px solid rgba(255,255,255,.55);
+  border-radius: 999px;
+  background: rgba(34, 47, 37, .24);
+  font-size: 2.5cqw;
+}
+.ts-sage-star { color: #bd7650; filter: drop-shadow(0 .8cqw 1cqw rgba(35, 25, 18, .18)); }
+.ts-sage-flower { color: #f9eadb; font-size: 11cqw; }
+.ts-sage-arrow { font-size: 17cqw; }
+
+/* Torn-paper photodump — ripped snapshots surrounding a retro digital camera. */
+.ts-stage--torn-paper {
+  background-color: #f2eee6;
+  background-image:
+    radial-gradient(rgba(70, 59, 48, .14) .55px, transparent .7px) 0 0 / 5px 5px,
+    linear-gradient(145deg, #f7f3eb, #e9e4da);
+}
+.ts-stage--torn-paper::before {
+  position: absolute;
+  z-index: 0;
+  top: 25%;
+  left: 8%;
+  width: 82%;
+  height: 48%;
+  background: #fffdf8;
+  content: "";
+  clip-path: polygon(0 3%, 8% 0, 17% 2%, 27% 0, 39% 2%, 52% 0, 64% 2%, 76% 0, 88% 2%, 100% 0, 98% 100%, 86% 97%, 74% 100%, 60% 97%, 46% 100%, 32% 97%, 18% 100%, 0 97%);
+  filter: drop-shadow(0 .8cqw 1cqw rgba(50, 43, 35, .1));
+}
+.ts-torn-photo {
+  z-index: 1;
+  padding: 1.8%;
+  background: #fffefa;
+  filter: drop-shadow(0 .9cqw 1.4cqw rgba(32, 29, 25, .25));
+}
+.ts-torn-photo--1 {
+  top: 1.5%; left: -4%; width: 52%; height: 25%;
+  clip-path: polygon(0 4%, 9% 1%, 18% 3%, 29% 0, 42% 2%, 55% 0, 68% 3%, 82% 1%, 100% 4%, 98% 100%, 0 96%);
+  transform: rotate(-4deg);
+}
+.ts-torn-photo--2 {
+  top: -1%; right: -4%; width: 57%; height: 27%;
+  clip-path: polygon(2% 0, 13% 3%, 26% 0, 39% 2%, 53% 0, 66% 3%, 80% 0, 100% 3%, 97% 98%, 0 100%);
+  transform: rotate(3deg);
+}
+.ts-torn-photo--3 {
+  top: 32%; left: -5%; width: 48%; height: 27%;
+  clip-path: polygon(0 3%, 12% 0, 25% 2%, 39% 0, 54% 3%, 68% 0, 82% 2%, 100% 0, 98% 100%, 0 97%);
+  transform: rotate(2.5deg);
+}
+.ts-torn-photo--4 {
+  top: 47%; right: -5%; width: 53%; height: 27%;
+  clip-path: polygon(0 0, 100% 2%, 97% 100%, 83% 97%, 70% 100%, 57% 97%, 44% 100%, 29% 97%, 14% 100%, 0 97%);
+  transform: rotate(-2.5deg);
+}
+.ts-torn-photo--5 {
+  bottom: -3%; left: -3%; width: 57%; height: 30%;
+  clip-path: polygon(0 2%, 14% 0, 28% 3%, 42% 0, 57% 3%, 70% 0, 84% 2%, 100% 0, 97% 100%, 0 97%);
+  transform: rotate(-2deg);
+}
+.ts-torn-camera {
+  position: absolute;
+  z-index: 4;
+  top: 30%;
+  left: 34%;
+  width: 70%;
+  height: 38%;
+  overflow: visible;
+  border: 1.1cqw solid #b9b9b5;
+  border-radius: 4.4cqw;
+  background: linear-gradient(145deg, #fff, #e7e7e3 60%, #d1d2ce);
+  box-shadow: 0 1.7cqw 3.2cqw rgba(24, 28, 29, .28), inset 0 0 0 .8cqw rgba(255,255,255,.75);
+  transform: rotate(3deg);
+}
+.ts-camera-topline {
+  position: absolute;
+  top: 3%;
+  left: 7%;
+  right: 7%;
+  display: flex;
+  height: 12%;
+  align-items: center;
+  justify-content: space-between;
+  color: #565b5d;
+}
+.ts-camera-topline span { font-size: 2.65cqw; font-weight: 800; letter-spacing: .04em; }
+.ts-camera-topline i { width: 5%; height: 25%; border-radius: 999px; background: #42484a; }
+.ts-camera-topline b { display: grid; width: 4.5%; aspect-ratio: 1; place-items: center; border-radius: 50%; background: #c85c50; color: transparent; font-size: 0; box-shadow: 0 0 0 .5cqw #fff; }
+.ts-camera-screen {
+  position: absolute;
+  top: 18%;
+  left: 5%;
+  width: 78%;
+  height: 68%;
+  padding: 1.25%;
+  overflow: hidden;
+  border: .8cqw solid #9fa19f;
+  border-radius: 2.2cqw;
+  background: #353b3d;
+  box-shadow: inset 0 0 0 .5cqw #d5d6d2, 0 .6cqw 1cqw rgba(0,0,0,.15);
+}
+.ts-camera-screen-photo { width: 100%; height: 100%; overflow: hidden; border-radius: 1.2cqw; }
+.ts-camera-screen-photo > img { filter: saturate(.93) contrast(1.03); }
+.ts-camera-controls {
+  position: absolute;
+  top: 23%;
+  right: 2.4%;
+  bottom: 9%;
+  display: flex;
+  width: 13%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-around;
+}
+.ts-camera-controls span {
+  display: grid;
+  width: 75%;
+  aspect-ratio: 1;
+  place-items: center;
+  border: .55cqw solid #a5a6a2;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #fafaf8, #c8c9c6);
+  color: #4f5555;
+  font-size: 2.1cqw;
+  font-weight: 800;
+  box-shadow: 0 .4cqw .7cqw rgba(0,0,0,.16);
+}
+.ts-camera-controls .ts-camera-play { font-size: 2.3cqw; }
+.ts-camera-controls .ts-camera-shutter { background: #e3e3df; color: #bd5d53; font-size: 3.1cqw; }
+.ts-camera-controls .ts-camera-wheel { width: 90%; font-size: 1.9cqw; }
+.ts-torn-title {
+  top: 51%;
+  left: 8%;
+  z-index: 6;
+  display: flex;
+  width: 84%;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 0;
+  transform: rotate(-5deg);
+  background: transparent;
+  box-shadow: none;
+  line-height: .77;
+  text-transform: none;
+}
+.ts-torn-title span {
+  padding: 0 2.5%;
+  background: #e8e2d8;
+  color: #202027;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13.2cqw;
+  font-weight: 900;
+  letter-spacing: -.09em;
+  box-shadow: 0 .7cqw 1.2cqw rgba(33, 29, 26, .15);
+}
+.ts-torn-title strong {
+  margin: -1.2% 0 0;
+  padding: 0 3% 2%;
+  background: #d88da4;
+  color: #202027;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13.8cqw;
+  font-weight: 900;
+  letter-spacing: -.075em;
+  box-shadow: 0 .7cqw 1.2cqw rgba(33, 29, 26, .15);
+}
+.ts-torn-caption { bottom: 3.5%; right: 4%; }
+.ts-torn-tape { height: 5%; background: repeating-linear-gradient(45deg, #f4c76e 0 2.1cqw, #fff0c9 2.1cqw 4.2cqw); }
+.ts-torn-tape--one { top: 1%; left: -3%; transform: rotate(-19deg); }
+.ts-torn-tape--two { right: -4%; bottom: 24%; transform: rotate(58deg); }
+.ts-torn-flower { top: 67%; left: 40%; color: #f6e6d2; text-shadow: 0 .7cqw 1cqw rgba(44, 34, 24, .25); }
+
+/* Picnic postcard — lace edge, gingham ribbon and layered instant prints. */
+.ts-stage--picnic-postcard {
+  background: #f5efe4;
+  background-image: radial-gradient(rgba(115, 91, 64, .07) .55px, transparent .7px) 0 0 / 5px 5px;
+}
+.ts-picnic-main-photo { width: 62%; }
+.ts-picnic-main-photo > img { filter: saturate(.9) sepia(.07) contrast(.98); }
+.ts-picnic-paper {
+  width: 43.5%;
+  background-color: #fbf8f1;
+  background-image:
+    radial-gradient(#292721 1.05cqw, transparent 1.2cqw) 0 0 / 10.8cqw 10.8cqw;
+  box-shadow: -1.2cqw 0 2cqw rgba(48, 40, 31, .12);
+}
+.ts-picnic-paper::before {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: -3.3%;
+  width: 6.6%;
+  height: 100%;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 0 1.05cqw, #fffdf8 1.15cqw 1.8cqw, transparent 1.9cqw) 0 0 / 4.1cqw 4.1cqw repeat-y;
+  content: "";
+  filter: drop-shadow(0 0 .4cqw rgba(70, 54, 39, .2));
+}
+.ts-picnic-heading {
+  top: 4%;
+  padding: 3.5% 2% 4%;
+  background: rgba(255, 251, 241, .94);
+  box-shadow: 0 .5cqw 1.3cqw rgba(61, 51, 39, .08);
+}
+.ts-picnic-script { font-family: "Nothing You Could Do", cursive; font-size: 6.4cqw; color: #9b6657; }
+.ts-picnic-heading strong { font-family: "DM Serif Display", Georgia, serif; font-size: 5.6cqw; }
+.ts-picnic-stack { top: 24%; height: 63%; gap: 3%; }
+.ts-polaroid {
+  padding: 3.5% 3.5% 6%;
+  border: .45cqw solid #f0e8dc;
+  box-shadow: 0 .9cqw 1.7cqw rgba(47, 40, 31, .24);
+}
+.ts-polaroid--one { transform: rotate(-2.6deg); }
+.ts-polaroid--two { transform: rotate(1.9deg); }
+.ts-polaroid--three { transform: rotate(-1.4deg); }
+.ts-picnic-bow { top: -1.2%; right: -6%; width: 44%; height: 14%; transform: rotate(10deg); }
+.ts-picnic-bow::before, .ts-picnic-bow::after {
+  border: .8cqw solid #a83f37;
+  background: repeating-linear-gradient(45deg, #b9433b 0 1.7cqw, #fff3e4 1.7cqw 3.4cqw);
+  box-shadow: 0 .5cqw 1cqw rgba(52, 30, 24, .2);
+}
+.ts-picnic-bow i {
+  width: 19%;
+  height: 35%;
+  background: #a83f37;
+  box-shadow: 0 0 0 .5cqw #f2d9c5;
+}
+.ts-picnic-bow i::before, .ts-picnic-bow i::after {
+  position: absolute;
+  top: 65%;
+  width: 65%;
+  height: 105%;
+  background: repeating-linear-gradient(45deg, #b9433b 0 1.4cqw, #fff3e4 1.4cqw 2.8cqw);
+  content: "";
+}
+.ts-picnic-bow i::before { left: -42%; clip-path: polygon(0 0, 100% 0, 85% 100%, 0 76%); transform: rotate(18deg); }
+.ts-picnic-bow i::after { right: -42%; clip-path: polygon(0 0, 100% 0, 100% 76%, 15% 100%); transform: rotate(-18deg); }
+.ts-picnic-stamp {
+  border: .9cqw solid #f7eddb;
+  background: #f2e3c7;
+  color: #8ba36b;
+  box-shadow: 0 .8cqw 1.4cqw rgba(54, 43, 29, .2);
+}
+.ts-picnic-date { font-family: "Nothing You Could Do", cursive; font-size: 3cqw; }
+.ts-picnic-wax { background: radial-gradient(circle at 35% 30%, #a4473e, #792c2b 72%); box-shadow: 0 .9cqw 1.8cqw rgba(0,0,0,.24); }
+
+/* Editor panel — larger controls and paper-like styling. */
+.ts-controls {
+  position: sticky;
+  top: 18px;
+  gap: 18px;
+  padding: 20px;
+  border: 1px solid #e8dfd3;
+  border-radius: 22px;
+  background:
+    radial-gradient(rgba(115, 91, 64, .035) .5px, transparent .7px) 0 0 / 5px 5px,
+    #fffdf8;
+  box-shadow: 0 16px 38px rgba(69, 52, 38, .08);
+}
+.ts-control-section + .ts-control-section { padding-top: 17px; border-color: #eee5da; }
+.ts-section-label { color: #9a7968; font-size: 10px; letter-spacing: .15em; }
+.ts-template-list { gap: 9px; margin-top: 12px; }
+.ts-template-option {
+  grid-template-columns: 52px minmax(0, 1fr) 18px;
+  gap: 11px;
+  padding: 9px;
+  border-color: #eee5da;
+  border-radius: 14px;
+  transition: border-color .18s ease, background .18s ease, transform .18s ease;
+}
+.ts-template-option:hover { transform: translateY(-1px); }
+.ts-template-option.is-active { border-color: #91aa94; background: #f3f7f0; box-shadow: 0 0 0 2px rgba(145, 170, 148, .12); }
+.ts-template-swatch { width: 52px; height: 66px; border-radius: 7px; }
+.ts-template-text strong { font-size: 11px; }
+.ts-template-text small { font-size: 9px; line-height: 1.4; }
+.ts-field { gap: 6px; margin-top: 11px; }
+.ts-field > span { font-size: 10px; color: #746c62; }
+.ts-field input, .ts-field select {
+  min-height: 42px;
+  padding: 10px 12px;
+  border-color: #e6ddd1;
+  border-radius: 11px;
+  font-size: 11px;
+}
+.ts-trip-meta { margin-top: 10px; color: #8e8277; font-size: 9px; }
+.ts-photo-selectors { gap: 4px 10px; }
+.ts-photo-section-heading > span { font-size: 9px; color: #8e8277; }
+.ts-empty-message { padding: 13px; background: #f7f0e6; font-size: 11px; }
+.ts-save-notice, .ts-export-error { padding: 11px 12px; font-size: 10px; }
+.ts-export-button--wide { min-height: 46px; font-size: 11px; }
+.ts-privacy-note { font-size: 9px; color: #8c8176; }
+
+@media (max-width: 900px) {
+  .ts-editor { padding: 16px 14px 28px; }
+  .ts-header { align-items: flex-start; }
+  .ts-workspace { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .ts-preview-backdrop { min-height: 0; padding: 14px; }
+  .ts-stage { width: min(100%, 350px); }
+  .ts-controls { position: static; width: 100%; max-width: 620px; margin: 0 auto; }
+}
+@media (max-width: 600px) {
+  .ts-editor { padding: 12px 10px 24px; }
+  .ts-header { gap: 10px; }
+  .ts-heading-row { align-items: flex-start; gap: 9px; }
+  .ts-header h2 { font-size: 23px; }
+  .ts-header-copy { max-width: 210px; font-size: 10px; }
+  .ts-header-actions { flex-wrap: wrap; justify-content: flex-end; }
+  .ts-export-button, .ts-save-button { min-height: 37px; padding: 9px 12px; font-size: 10px; }
+  .ts-preview-backdrop { padding: 9px; border-radius: 18px; }
+  .ts-stage { width: min(100%, 320px); }
+  .ts-controls { padding: 14px; border-radius: 17px; }
+  .ts-photo-selectors { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 370px) {
+  .ts-header { flex-direction: column; }
+  .ts-header-actions { align-self: flex-end; }
+  .ts-photo-selectors { grid-template-columns: 1fr; }
+}
+@media (min-width: 901px) {
+  .ts-stage { width: min(100%, 405px); }
+  .ts-preview-backdrop { min-height: min(78vh, 850px); }
+}
