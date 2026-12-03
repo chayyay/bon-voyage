@@ -1372,12 +1372,24 @@ function Scrapbook({ trip, close, openStory }: { trip?: Trip; close: () => void;
   const [view, setView] = useState<"book" | "page">("book");
   const memories = trip?.memories || [];
   const saved = trip?.scrapbook;
+  // Replace only the untouched Tokyo starter's single-page gallery, never a saved scrapbook or personal trip.
+  const isStarter = trip?.id === "tokyo" && !saved && memories.length === 3 && memories.every(m => /^tokyo-[123]$/.test(m.id));
+  const examples = [
+    { name: "Paris in Spring", country: "France", destination: "Paris", date: "2024-05-05", caption: "A morning in Montmartre", note: "Slow mornings, warm croissants and little streets worth getting lost in.", location: "Montmartre", photo: demoMemoryPhotos.montmartre, detail: demoMemoryPhotos.montmartre, detailLabel: "Parisian details", color: 2 },
+    { name: "Bali Slow Days", country: "Indonesia", destination: "Bali", date: "2022-01-23", caption: "Somewhere in the green", note: "A little escape into the rice terraces, with nowhere else to be.", location: "Ubud", photo: demoMemoryPhotos.ubud, detail: demoMemoryPhotos.ubud, detailLabel: "Little details of Ubud", color: 3 },
+  ];
+  const demoMode = view === "page" && isStarter;
   const step = view === "book" ? 2 : 1;
   const totalPages = view === "book"
     ? Math.max(2, Math.ceil(Math.max(memories.length, 1) / 2) * 2)
-    : Math.max(3, memories.length);
+    : demoMode ? examples.length : Math.max(1, memories.length);
   const pageIndex = Math.min(page, Math.max(0, totalPages - step));
   const current = memories[pageIndex % Math.max(memories.length, 1)];
+  const example = demoMode ? examples[pageIndex] : undefined;
+  const nextMemory = memories[(pageIndex + 1) % Math.max(memories.length, 1)];
+  const singleTitle = example?.caption || current?.caption || saved?.title || trip?.name || "Every journey deserves a story";
+  const singlePhoto = example?.photo || (current?.mediaType === "image" ? current.media : undefined) || trip?.cover || countryCoverPhotos[normalizeCountry(trip?.country || "")];
+  const singleDetail = example?.detail || (nextMemory?.mediaType === "image" ? nextMemory.media : undefined) || singlePhoto;
   const templateClass = saved?.template?.toLowerCase().includes("aesthetic grid")
     ? "photo-dump-aesthetic-grid"
     : saved?.template?.toLowerCase().includes("torn paper")
@@ -1426,10 +1438,10 @@ function Scrapbook({ trip, close, openStory }: { trip?: Trip; close: () => void;
     <div className="scrap-top">
       <button onClick={close}><Icon name="back"/></button>
       <div>
-        <p>{trip?.name || "Travel scrapbook"}</p>
+        <p>{example?.name || trip?.name || "Travel scrapbook"}</p>
         <span>{saved?.template ? saved.template + " · " : ""}{view === "book" ? `Pages ${pageIndex + 1}–${Math.min(pageIndex + 2, totalPages)} of ${totalPages}` : `Page ${pageIndex + 1} of ${totalPages}`}</span>
       </div>
-      <button onClick={() => navigator.share?.({ title: trip?.name || "Bon Voyage", text: saved?.story || "Every journey deserves a story." })}><Icon name="share"/></button>
+      <button onClick={() => navigator.share?.({ title: example?.name || trip?.name || "Bon Voyage", text: example?.note || saved?.story || "Every journey deserves a story." })}><Icon name="share"/></button>
     </div>
     <div className="scrap-view-switch" role="group" aria-label="Scrapbook view">
       <button className={view === "book" ? "active" : ""} onClick={() => { setView("book"); setPage(0); }}>Book view</button>
@@ -1441,18 +1453,18 @@ function Scrapbook({ trip, close, openStory }: { trip?: Trip; close: () => void;
         {renderBookPage(pageIndex + 1, "right")}
         <span className="book-spine"/>
       </div>
-    </div> : <div className="scrap-paper">
+    </div> : <div className="scrap-paper single-page-paper">
       <div className="scrap-heading">
-        <span>{current?.date || (page === 0 ? "APRIL 12" : page === 1 ? "APRIL 13" : "APRIL 14")}</span>
-        <h1>{current?.caption || saved?.title || (page === 0 ? "Hello, Tokyo!" : page === 1 ? "A slower kind of morning" : "Lanterns after rain")}</h1>
-        <p>{current ? `${current.location} · ${trip?.country}` : "A travel story worth keeping"}</p>
+        <span>{example?.date || current?.date || trip?.startDate || "BON VOYAGE"}</span>
+        <h1>{singleTitle}</h1>
+        <p>{[example?.location || current?.location || trip?.destination, example?.country || trip?.country].filter(Boolean).join(" · ")}</p>
       </div>
-      <div className="scrap-canvas">
+      <div className="scrap-canvas single-page-canvas">
         <div className="washi tape-one"/><div className="washi tape-two"/>
-        <div className="polaroid main-polaroid"><Photo quadrant={(trip?.quadrant || 0) + page > 3 ? page % 4 : (trip?.quadrant || page)} src={current?.mediaType === "image" ? current.media : trip?.cover || countryCoverPhotos[normalizeCountry(trip?.country || "")]} alt={current?.caption || "Travel memory"} fallbackLabel={current?.location || trip?.country || "✦"}/><span>{current?.caption || "Lost in the neon glow ♡"}</span></div>
-        <div className="polaroid small-polaroid"><Photo quadrant={(page + 3) % 4} src={memories[(page + 1) % Math.max(memories.length, 1)]?.mediaType === "image" ? memories[(page + 1) % Math.max(memories.length, 1)].media : undefined} alt="Another travel memory" fallbackLabel="✦"/><span>{memories[(page + 1) % Math.max(memories.length, 1)]?.location || "little details"}</span></div>
-        <p className="hand-note">{current?.note || saved?.story || "The city felt like a movie — busy, bright, and somehow full of tiny quiet corners."}</p>
-        <div className="scrap-stamp">{(trip?.destination || "TRAVEL").toUpperCase()}<br/><b>{trip?.startDate.slice(0, 4) || "2025"}</b></div>
+        <div className="polaroid main-polaroid"><Photo quadrant={example?.color ?? trip?.quadrant ?? 0} src={singlePhoto} alt={singleTitle} fallbackLabel={example?.location || current?.location || "Travel memory"}/><span>{singleTitle}</span></div>
+        <div className="polaroid small-polaroid"><Photo quadrant={example?.color ?? (pageIndex + 3) % 4} src={singleDetail} alt={example?.detailLabel || "Another travel memory"} fallbackLabel="✦"/><span>{example?.detailLabel || nextMemory?.location || "little details"}</span></div>
+        <p className="hand-note">{example?.note || current?.note || saved?.story || "A little moment worth remembering."}</p>
+        <div className="scrap-stamp">{(example?.destination || trip?.destination || "TRAVEL").toUpperCase()}<br/><b>{(example?.date || trip?.startDate || "").slice(0,4)}</b></div>
         <div className="flower">✿</div><div className="star-sticker">you are<br/>here ★</div>
       </div>
     </div>}

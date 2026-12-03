@@ -1387,3 +1387,18 @@ h2 { font-size: 23px; }
 .destination-view .destination-card { margin: 16px 7px 0; }
 .diorama-3d .scene-labels { bottom: 16px; gap: 6px; }
 @media (max-width: 699px) { .destination-view .destination-card { margin-top: 16px; } .diorama-3d .scene-labels { bottom: 16px; } }
+
+/* Fit the entire single scrapbook sheet into the reader's available grid row. */
+.single-page-paper{min-height:0;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;container-type:inline-size;padding-bottom:10px;}
+.single-page-paper .scrap-heading{flex:0 0 auto;padding:clamp(9px,3cqw,20px) 12px 5px;}
+.single-page-paper .scrap-heading h1{font-size:clamp(19px,7cqw,31px);line-height:1.08;overflow-wrap:anywhere;}
+.single-page-canvas{flex:1 0 240px;height:auto;min-height:240px;position:relative;}
+.single-page-canvas .main-polaroid{left:7%;top:7%;width:59%;height:55%;padding:5px 5px 24px;}
+.single-page-canvas .small-polaroid{right:8%;top:42%;width:32%;height:34%;padding:5px 5px 22px;}
+.single-page-canvas .polaroid span{font-size:clamp(8px,2.7cqw,11px);left:6px;right:4px;bottom:5px;line-height:1.05;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+.single-page-canvas .tape-one{left:27%;top:5%;width:24%;height:5%;}
+.single-page-canvas .tape-two{right:10%;left:auto;top:40%;width:22%;height:5%;}
+.single-page-canvas .scrap-stamp{right:8%;top:9%;width:19%;height:auto;aspect-ratio:1;font-size:clamp(8px,2.8cqw,12px);}
+.single-page-canvas .hand-note{left:7%;top:66%;width:53%;font-size:clamp(11px,4cqw,16px);line-height:1.25;max-height:25%;overflow-y:auto;}
+.single-page-canvas .flower{right:7%;bottom:2%;font-size:clamp(25px,10cqw,44px);line-height:1;}
+.single-page-canvas .star-sticker{left:9%;bottom:1%;font-size:clamp(8px,2.5cqw,11px);padding:4px 9px;}
