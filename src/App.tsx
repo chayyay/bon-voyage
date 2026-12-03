@@ -236,7 +236,7 @@ function CountryOutline({ feature }: { feature?: CountryFeature }) {
   </svg>;
 }
 
-function DestinationDiorama({ feature, memory, onBack, openScrapbook }: { feature: CountryFeature; memory?: CountryMemory; onBack: () => void; openScrapbook: () => void }) {
+function DestinationDiorama({ feature, memory, onBack, openScrapbook, isWishlisted, onAddToWishlist }: { feature: CountryFeature; memory?: CountryMemory; onBack: () => void; openScrapbook: () => void; isWishlisted: boolean; onAddToWishlist: () => void }) {
   const [location, setLocation] = useState<number | null>(null);
   const name = featureName(feature);
   const data = memory;
@@ -253,12 +253,12 @@ function DestinationDiorama({ feature, memory, onBack, openScrapbook }: { featur
       {data ? <>
         <div className="country-stats"><div><b>{data.trips}</b><span>trips</span></div><div><b>{data.memories}</b><span>memories</span></div><div><b>{data.places}</b><span>places</span></div></div>
         <div className="country-card-footer"><div className="tiny-photos"><Photo quadrant={data.photo}/><Photo quadrant={(data.photo + 1) % 4}/><Photo quadrant={(data.photo + 3) % 4}/><span>+{data.memories - 3}</span></div><button onClick={openScrapbook}>Open scrapbook <Icon name="arrow" size={15}/></button></div>
-      </> : <><p className="wishlist-copy">You haven’t visited yet. Save it to your wishlist and start dreaming.</p><button className="wishlist-button"><Icon name="heart" size={16}/> Add to wishlist</button></>}
+      </> : <><p className="wishlist-copy">You haven’t visited yet. Save it to your wishlist and start dreaming.</p><button className="wishlist-button" onClick={onAddToWishlist} disabled={isWishlisted}><Icon name="heart" size={16}/> {isWishlisted ? "Saved to wishlist" : "Add to wishlist"}</button>{isWishlisted && <p className="wishlist-saved-note">Saved in My World · My Plans.</p>}</>}
     </div>
   </div>;
 }
 
-function Explore({ data, openScrapbook, embedded = false }: { data: AppData; openScrapbook: () => void; embedded?: boolean }) {
+function Explore({ data, openScrapbook, onAddToWishlist, embedded = false }: { data: AppData; openScrapbook: () => void; onAddToWishlist: (country: string, code: string) => void; embedded?: boolean }) {
   const globeElement = useRef<HTMLDivElement>(null);
   const globeInstance = useRef<GlobeInstance | null>(null);
   const dataRef = useRef(data);
@@ -441,8 +441,13 @@ function Explore({ data, openScrapbook, embedded = false }: { data: AppData; ope
       <DestinationDiorama
         feature={selected}
         memory={selectedMemory}
-        onBack={() => setSelected(null)}
+        onBack={() => {
+          setSelected(null);
+          setRetry(value => value + 1);
+        }}
         openScrapbook={openScrapbook}
+        isWishlisted={data.wishlist.some(item => normalizeCountry(item.country) === normalizeCountry(featureName(selected)))}
+        onAddToWishlist={() => onAddToWishlist(featureName(selected), String(selected.properties.ISO_A2_EH || selected.properties.ISO_A2 || ""))}
       />
     </div>;
   }
@@ -638,8 +643,74 @@ function Passport({ trips, profile, embedded = false }: { trips: Trip[]; profile
     </div>}
   </div>;
 }
-function MyWorld({ data, open, openScrapbook }: { data: AppData; open: (m: Modal) => void; openScrapbook: () => void }) {
-  const [section, setSection] = useState<"globe" | "passport">("globe");
+function MyPlans({ data, open, openJournal, removeWishlist, onExplore }: {
+  data: AppData;
+  open: (m: Modal) => void;
+  openJournal: (id: string) => void;
+  removeWishlist: (id: string) => void;
+  onExplore: () => void;
+}) {
+  const upcoming = data.trips
+    .filter(trip => trip.status === "Upcoming")
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+  return <div className="plans-screen world-embedded">
+    <section className="plans-section">
+      <div className="section-title">
+        <div><p className="eyebrow coral">SAVED FOR LATER</p><h2>My wishlist</h2></div>
+        <span>{data.wishlist.length} {data.wishlist.length === 1 ? "destination" : "destinations"}</span>
+      </div>
+      {data.wishlist.length > 0
+        ? <div className="wishlist-list">
+            {data.wishlist.map(item => <div className="wishlist-item" key={item.id}>
+              <div className="wishlist-country">
+                <span className="wishlist-flag">{flagEmoji(item.code || countryMetadata[item.country]?.code || "")}</span>
+                <div><b>{item.country}</b><small>Saved {item.addedAt ? new Date(item.addedAt + "T00:00:00").toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : "for your next adventure"}</small></div>
+              </div>
+              <button className="wishlist-remove" onClick={() => removeWishlist(item.id)} aria-label={"Remove " + item.country + " from wishlist"} title="Remove from wishlist"><Icon name="trash" size={16}/></button>
+            </div>)}
+          </div>
+        : <div className="empty-state">
+            <Icon name="heart" size={28}/>
+            <h3>Your wishlist is waiting</h3>
+            <p>Open a country miniature and tap Add to wishlist to save it here.</p>
+            <button onClick={onExplore}>Explore destinations</button>
+          </div>}
+    </section>
+
+    <section className="plans-section">
+      <div className="section-title">
+        <div><p className="eyebrow coral">ON THE HORIZON</p><h2>Upcoming trips</h2></div>
+        <span>{upcoming.length} planned</span>
+      </div>
+      {upcoming.length > 0
+        ? <div className="upcoming-list">
+            {upcoming.map(trip => <button className="upcoming-strip" key={trip.id} onClick={() => openJournal(trip.id)}>
+              <span className="calendar-sticker"><b>{new Date(trip.startDate + "T00:00:00").getDate()}</b>{new Date(trip.startDate + "T00:00:00").toLocaleString("en", { month: "short" })}</span>
+              <div><h3>{trip.name}</h3><p>{trip.destination}, {trip.country} · {trip.companions || "Solo trip"}</p></div>
+              <Icon name="arrow"/>
+            </button>)}
+          </div>
+        : <div className="empty-state">
+            <Icon name="calendar" size={28}/>
+            <h3>No upcoming trips yet</h3>
+            <p>Your next adventures will appear here after you plan them.</p>
+            <button onClick={() => open("trip")}>Plan a trip</button>
+          </div>}
+      <p className="plans-footnote">You can also find your full itinerary list under My Trips → Upcoming.</p>
+    </section>
+  </div>;
+}
+
+function MyWorld({ data, open, openScrapbook, openJournal, onAddToWishlist, removeWishlist }: {
+  data: AppData;
+  open: (m: Modal) => void;
+  openScrapbook: () => void;
+  openJournal: (id: string) => void;
+  onAddToWishlist: (country: string, code: string) => void;
+  removeWishlist: (id: string) => void;
+}) {
+  const [section, setSection] = useState<"globe" | "passport" | "plans">("globe");
 
   return <div className="screen my-world-screen">
     <AppHeader
@@ -654,10 +725,15 @@ function MyWorld({ data, open, openScrapbook }: { data: AppData; open: (m: Modal
       <button type="button" role="tab" aria-selected={section === "passport"} className={section === "passport" ? "active" : ""} onClick={() => setSection("passport")}>
         <Icon name="passport" size={17}/> My Passport
       </button>
+      <button type="button" role="tab" aria-selected={section === "plans"} className={section === "plans" ? "active" : ""} onClick={() => setSection("plans")}>
+        <Icon name="calendar" size={17}/> My Plans
+      </button>
     </div>
     {section === "globe"
-      ? <Explore data={data} openScrapbook={openScrapbook} embedded/>
-      : <Passport trips={data.trips} profile={data.profile} embedded/>}
+      ? <Explore data={data} openScrapbook={openScrapbook} onAddToWishlist={onAddToWishlist} embedded/>
+      : section === "passport"
+        ? <Passport trips={data.trips} profile={data.profile} embedded/>
+        : <MyPlans data={data} open={open} openJournal={openJournal} removeWishlist={removeWishlist} onExplore={() => setSection("globe")}/>}
   </div>;
 }
 
@@ -1144,13 +1220,20 @@ export default function App() {
     }
   };
   const addMemory = (tripId: string, memory: Memory) => setData(current => ({ ...current, trips: current.trips.map(trip => trip.id === tripId ? { ...trip, memories: [...trip.memories, memory] } : trip) }));
+  const addWishlistCountry = (country: string, code: string) => setData(current => {
+    if (current.wishlist.some(item => normalizeCountry(item.country) === normalizeCountry(country))) return current;
+    const now = new Date();
+    const addedAt = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    return { ...current, wishlist: [...current.wishlist, { id: makeId("wishlist"), country, code, addedAt }] };
+  });
+  const removeWishlistCountry = (id: string) => setData(current => ({ ...current, wishlist: current.wishlist.filter(item => item.id !== id) }));
   return <main className="app-shell">
     <div className="phone">
       {!scrapbook && !journalTrip && !modal?.match(/^(magic|diy)$/) && <>
         <div className="content">
           {tab === "home" && <Home data={data} open={open} setTab={setTab} openJournal={openJournal} openScrapbook={openTripScrapbook}/>}
           {tab === "trips" && <Trips trips={data.trips} open={open} openJournal={openJournal}/>}
-          {tab === "world" && <MyWorld data={data} open={open} openScrapbook={() => openTripScrapbook()}/>}
+          {tab === "world" && <MyWorld data={data} open={open} openScrapbook={() => openTripScrapbook()} openJournal={openJournal} onAddToWishlist={addWishlistCountry} removeWishlist={removeWishlistCountry}/>}
           {tab === "profile" && <Profile data={data} open={open} renameCollection={(id, name) => setData(current => ({ ...current, collections: current.collections.map(collection => collection.id === id ? { ...collection, name } : collection) }))}/>}
         </div>
         <nav className="bottom-nav" aria-label="Main navigation">
