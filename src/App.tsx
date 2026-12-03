@@ -181,7 +181,7 @@ function getExploredPlaceGroups(data: AppData): ExploredPlaceGroup[] {
     if (!group.cover && cover) group.cover = cover;
     const label = name.trim();
     if (!label) return;
-    const placeKey = label.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const placeKey = label.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
     if (placeKey && !group.places.has(placeKey)) group.places.set(placeKey, label);
   };
 
