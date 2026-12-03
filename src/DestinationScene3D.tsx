@@ -66,7 +66,7 @@ const countryScenes: Record<string, SceneSpec> = {
   "Venezuela": S("waterfall", "rainforest", "Angel Falls", "Mount Roraima", "Los Roques"),
   "Guyana": S("waterfall", "rainforest", "Kaieteur Falls", "Iwokrama Rainforest", "Rupununi Savannah"),
   "Suriname": S("forest", "rainforest", "Central Suriname Rainforest", "Paramaribo", "Brownsberg"),
-  "France": S("eiffel", "urban", "Eiffel Tower", "Seine Riverside", "Provence Fields", "Louvre Museum"),
+  "France": S("eiffel", "urban", "Eiffel Tower", "Seine Riverside", "Louvre Museum"),
   "Ecuador": S("volcano", "alpine", "Galápagos Islands", "Cotopaxi Volcano", "Quito Old Town"),
   "Puerto Rico": S("fortress", "tropical", "El Morro Fort", "Old San Juan", "El Yunque"),
   "Jamaica": S("waterfall", "tropical", "Dunn's River Falls", "Blue Mountains", "Negril Beach"),
@@ -860,7 +860,7 @@ function buildLouvre(parent: THREE.Group) {
       roughness: 0.16,
       metalness: 0.08,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.88,
       depthWrite: false,
     }),
   );
@@ -876,7 +876,7 @@ function buildLouvre(parent: THREE.Group) {
     new THREE.Vector3(0.57, 0.12, 0.77),
     new THREE.Vector3(-0.57, 0.12, 0.77),
   ];
-  baseCorners.forEach(corner => addBeam(parent, corner, apex, 0.018, "#dce8e3"));
+  baseCorners.forEach(corner => addBeam(parent, corner, apex, 0.03, "#dce8e3"));
 
   // Smaller glass pyramid and a reflecting pool complete the courtyard.
   const smallPyramid = new THREE.Mesh(
@@ -897,7 +897,6 @@ function buildFranceShowcase(world: THREE.Group, palette: typeof palettes[T]) {
   const eiffel = new THREE.Group(); eiffel.position.set(-0.18, 0.12, -0.22); eiffel.scale.setScalar(1.08); world.add(eiffel);
   buildEiffel(eiffel, "#6c8588");
   addParisBuilding(world, -2.45, -0.20, 0.82, "#eadbc5", "#927b77");
-  addParisBuilding(world, 2.38, -0.38, 0.78, "#e9dfcf", "#9b7772");
   addParisBuilding(world, -2.38, -1.53, 0.56, "#e8d5b9", "#9b7c75");
   // A stone bridge crosses the Seine.
   addBox(world, 0.72, 0.13, 1.43, 0.42, 0.13, 1.05, "#d8c6a8");
@@ -910,18 +909,12 @@ function buildFranceShowcase(world: THREE.Group, palette: typeof palettes[T]) {
   addRoundedTree(world, 1.68, -1.55, 0.62, "#7d9a79");
   // The Louvre courtyard sits beside the Seine, with its glass pyramid as the focal point.
   const louvre = new THREE.Group();
-  louvre.position.set(1.22, 0.12, -0.10);
-  louvre.scale.setScalar(0.48);
+  louvre.position.set(1.48, 0.12, 0.02);
+  louvre.scale.setScalar(0.84);
   world.add(louvre);
   buildLouvre(louvre);
 
-  // Provence-inspired lavender rows remain as a separate countryside detail.
-  for (let row = 0; row < 3; row++) for (let column = 0; column < 5; column++) {
-    const x = 1.45 + column * 0.22, z = -1.78 + row * 0.16;
-    addCylinder(world, x, 0.02, z, 0.012, 0.018, 0.19, "#668b70", 5);
-    addSphere(world, x, 0.23, z, 0.075, 0.10, 0.075, row % 2 ? "#a48abf" : "#8e79b2");
-  }
-  for (const [x, z] of [[-1.25, 0.92], [1.42, 0.88]] as Array<[number, number]>) {
+  for (const [x, z] of [[-1.25, 0.92], [2.55, 0.88]] as Array<[number, number]>) {
     addCylinder(world, x, 0.02, z, 0.025, 0.035, 0.56, "#716c65", 7);
     addSphere(world, x, 0.62, z, 0.09, 0.09, 0.09, "#f1d58f");
   }
@@ -1232,7 +1225,6 @@ export function getDestinationScene(country: string): DestinationSceneDefinition
     France: [
       "A detailed miniature of the Eiffel Tower rising above the Champ de Mars and classic Parisian rooftops.",
       "A Seine-side scene with a stone bridge, riverside promenade and Parisian architecture.",
-      "A small Provence-inspired lavender field with rows of purple blooms and warm countryside tones.",
       "The Louvre Museum courtyard with its iconic glass pyramid, pale stone palace wings and reflecting pool.",
     ],
     Japan: [
