@@ -579,6 +579,101 @@ function buildCanal(parent: THREE.Group, palette: typeof palettes[T]) {
   const bridge = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.07, 8, 20, Math.PI), mat("#e8d7b8"));
   bridge.position.set(0, 0.2, 0.08); parent.add(bridge);
 }
+function buildRiver(parent: THREE.Group, palette: typeof palettes[T]) {
+  const nearBend = addBox(parent, -0.62, 0.025, 0.34, 1.35, 0.075, 0.72, palette.water, 0.28);
+  nearBend.rotation.y = -0.24;
+  const farBend = addBox(parent, 0.55, 0.025, -0.18, 1.35, 0.075, 0.68, palette.water, 0.28);
+  farBend.rotation.y = 0.28;
+  addBox(parent, -0.65, 0.08, -0.18, 1.3, 0.12, 0.18, palette.hill);
+  addBox(parent, 0.65, 0.08, 0.42, 1.3, 0.12, 0.18, palette.rock);
+  for (let i = 0; i < 6; i++) {
+    const x = -1.2 + i * 0.46;
+    addSphere(parent, x, 0.14, i % 2 ? -0.58 : 0.92, 0.16, 0.12, 0.14, palette.rock);
+  }
+}
+
+function buildBamboo(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0, 0, 2.5, 0.08, 1.45, palette.ground);
+  for (let i = 0; i < 7; i++) {
+    const x = -1.02 + (i % 4) * 0.66;
+    const z = -0.42 + Math.floor(i / 4) * 0.72;
+    const height = 1.45 + (i % 3) * 0.2;
+    addCylinder(parent, x, 0.06, z, 0.045, 0.06, height, i % 2 ? "#78966d" : "#64865f", 8);
+    for (let y = 0.42; y < height; y += 0.38) {
+      addCylinder(parent, x, y, z, 0.064, 0.064, 0.035, "#b7b17c", 8);
+    }
+    const crown = new THREE.Vector3(x, height + 0.02, z);
+    for (let j = 0; j < 4; j++) {
+      const angle = j * Math.PI / 2 + i * 0.35;
+      const tip = new THREE.Vector3(x + Math.cos(angle) * 0.48, height - 0.12 + (j % 2) * 0.16, z + Math.sin(angle) * 0.38);
+      addBeam(parent, crown, tip, 0.025, palette.foliage);
+      addSphere(parent, tip.x, tip.y, tip.z, 0.22, 0.055, 0.11, palette.foliage);
+    }
+  }
+}
+
+function buildTerraces(parent: THREE.Group, palette: typeof palettes[T]) {
+  for (let row = 0; row < 4; row++) {
+    const width = 2.55 - row * 0.34;
+    const z = -0.58 + row * 0.38;
+    const y = row * 0.17;
+    addBox(parent, 0, y, z, width, 0.18, 0.56, row % 2 ? "#a6b47f" : "#91a978");
+    addBox(parent, 0, y + 0.16, z + 0.27, width, 0.07, 0.07, palette.rock);
+    for (let x = -width / 2 + 0.18; x < width / 2; x += 0.3) {
+      addBeam(
+        parent,
+        new THREE.Vector3(x, y + 0.2, z - 0.12),
+        new THREE.Vector3(x + 0.035, y + 0.39, z - 0.12),
+        0.018,
+        palette.foliage,
+      );
+    }
+  }
+  addBox(parent, 0, 0.02, 0.95, 2.55, 0.08, 0.24, palette.water, 0.3);
+}
+
+function buildWall(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0, -0.08, 2.75, 0.62, 0.34, palette.rock);
+  addBox(parent, 0, 0.61, -0.08, 2.85, 0.12, 0.42, "#c4b08d");
+  for (let i = 0; i < 9; i++) {
+    const x = -1.22 + i * 0.305;
+    addBox(parent, x, 0.73, -0.08, 0.16, 0.16, 0.42, "#d4c19e");
+  }
+  for (const x of [-1.22, 1.22]) {
+    addBox(parent, x, 0, -0.08, 0.42, 1.05, 0.5, palette.rock);
+    addBox(parent, x, 1.04, -0.08, 0.5, 0.12, 0.58, "#c4b08d");
+    addCone(parent, x, 1.15, -0.08, 0.28, 0.34, palette.accent, 4);
+  }
+}
+
+function buildColosseum(parent: THREE.Group) {
+  const shell = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.92, 1.16, 0.92, 28, 1, true),
+    mat("#d8c4a3"),
+  );
+  shell.position.y = 0.52;
+  shell.scale.z = 0.78;
+  shell.castShadow = true;
+  shell.receiveShadow = true;
+  parent.add(shell);
+
+  for (let i = 0; i < 20; i++) {
+    const angle = (i / 20) * Math.PI * 2;
+    const x = Math.cos(angle) * 1.02;
+    const z = Math.sin(angle) * 0.8;
+    addCylinder(parent, x, 0.12, z, 0.035, 0.035, 0.72, "#f0e2c7", 7);
+  }
+  for (const y of [0.16, 0.91]) {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.075, 8, 32), mat("#bda785"));
+    band.rotation.x = Math.PI / 2;
+    band.position.y = y;
+    band.scale.z = 0.78;
+    band.castShadow = true;
+    parent.add(band);
+  }
+  addBox(parent, 0, 0.03, 0, 1.18, 0.07, 0.78, "#a99475");
+}
+
 function buildMangrove(parent: THREE.Group, palette: typeof palettes[T]) {
   addBox(parent, 0, 0.04, 0.25, 2.45, 0.08, 1.45, palette.water, 0.28);
   for (let i = 0; i < 5; i++) {
