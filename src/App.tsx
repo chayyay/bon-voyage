@@ -496,38 +496,155 @@ function Explore({ data, openScrapbook, embedded = false }: { data: AppData; ope
   </div>;
 }
 
-const stamps = [
-  ["JAPAN", "富士山", "12 APR 2025", "stamp-pink"],
-  ["FRANCE", "PARIS", "08 MAY 2024", "stamp-blue"],
-  ["ITALIA", "ROMA", "17 JUN 2023", "stamp-green"],
-  ["GREECE", "AEGEAN", "02 AUG 2023", "stamp-purple"],
-  ["PORTUGAL", "LISBOA", "14 SEP 2022", "stamp-yellow"],
-  ["INDONESIA", "BALI", "23 JAN 2022", "stamp-turquoise"],
-  ["SOUTH KOREA", "SEOUL", "08 OCT 2021", "stamp-coral"],
-];
+type PassportStamp = {
+  country: string;
+  name: string;
+  detail: string;
+  date: string;
+  style: string;
+  tripCount: number;
+};
 
+const countryStampDesigns: Record<string, { name: string; detail: string; style: string }> = {
+  japan: { name: "JAPAN", detail: "FUJI · KYOTO", style: "stamp-pink" },
+  france: { name: "FRANCE", detail: "PARIS", style: "stamp-blue" },
+  italy: { name: "ITALIA", detail: "ROMA", style: "stamp-green" },
+  indonesia: { name: "INDONESIA", detail: "BALI · JAVA", style: "stamp-turquoise" },
+  greece: { name: "GREECE", detail: "AEGEAN", style: "stamp-purple" },
+  portugal: { name: "PORTUGAL", detail: "LISBOA", style: "stamp-yellow" },
+  southkorea: { name: "SOUTH KOREA", detail: "SEOUL", style: "stamp-coral" },
+};
+
+function CountryStampArt({ country }: { country: string }) {
+  const key = normalizeCountry(country);
+  if (key === "japan") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Mount Fuji and rising sun">
+    <circle cx="72" cy="19" r="11" fill="#e8a16f"/>
+    <path d="M10 65 43 18 76 65Z" fill="#7fa4ad" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+    <path d="m32 34 11-16 12 18-10-5-7 5Z" fill="#fffdf5"/>
+    <path d="M8 65h84M19 57h62" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+    <path d="M78 47q8-8 13 0m-10 5q7-6 12 0" fill="none" stroke="#d98d9c" strokeWidth="2" strokeLinecap="round"/>
+  </svg>;
+  if (key === "france") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Eiffel Tower">
+    <path d="M50 8 30 66h40L50 8Z" fill="#d8a879" fillOpacity=".35" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round"/>
+    <path d="M42 42h16M37 54h26M46 29h8M50 8v-5M38 66l12-22 12 22M41 53l18-14M59 53 41 39" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+    <path d="M19 66h62" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
+    <circle cx="77" cy="18" r="7" fill="#f0d27d"/>
+  </svg>;
+  if (key === "italy") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Roman Colosseum">
+    <path d="M13 29Q50 4 87 29v37H13Z" fill="#d8ad7c" stroke="currentColor" strokeWidth="2.5"/>
+    <path d="M20 34v31m15-31v31m15-31v31m15-31v31m15-31v31" stroke="currentColor" strokeWidth="2"/>
+    <path d="M20 45q7-13 15 0v20m0-20q7-13 15 0v20m0-20q7-13 15 0v20m0-20q7-13 15 0v20" fill="none" stroke="currentColor" strokeWidth="2"/>
+    <path d="M8 66h84" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
+  </svg>;
+  if (key === "indonesia") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Indonesian temple and palm trees">
+    <path d="M25 62h50M31 54h38M36 46h28M41 37h18" stroke="currentColor" strokeWidth="4" strokeLinecap="round"/>
+    <path d="m29 54 21-12 21 12M35 45l15-13 15 13M41 36l9-13 9 13" fill="#d5a76f" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+    <path d="M15 65V35m0 0q-13-12-10-18 11 3 13 14 2-15 13-16 2 12-10 19" fill="none" stroke="#4e987b" strokeWidth="3" strokeLinecap="round"/>
+    <path d="M85 65V39m0 0q-12-11-9-17 10 3 12 13 2-12 11-13 1 10-11 17" fill="none" stroke="#4e987b" strokeWidth="3" strokeLinecap="round"/>
+  </svg>;
+  if (key === "greece") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Greek island house and blue dome">
+    <path d="M18 65V38h64v27Z" fill="#fffdf5" stroke="currentColor" strokeWidth="2"/>
+    <path d="M34 38a16 16 0 0 1 32 0" fill="#83b9cc" stroke="currentColor" strokeWidth="2"/>
+    <path d="M45 65V48h11v17M12 66h76" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
+    <path d="M8 20q9-8 18 0m-9 5q9-8 18 0" fill="none" stroke="#6ba9bb" strokeWidth="2" strokeLinecap="round"/>
+    <circle cx="79" cy="16" r="7" fill="#f1d17c"/>
+  </svg>;
+  if (key === "portugal") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Portuguese tiled facade">
+    <path d="M22 65V19h56v46Z" fill="#e7d7b6" stroke="currentColor" strokeWidth="2"/>
+    <path d="M31 28h10v10H31zm28 0h10v10H59zM31 47h10v10H31zm28 0h10v10H59z" fill="#83b9cc" stroke="currentColor" strokeWidth="1.5"/>
+    <path d="M45 65V44h10v21M16 65h68" stroke="currentColor" strokeWidth="2.5"/>
+  </svg>;
+  if (key === "southkorea") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Korean traditional pavilion">
+    <path d="M22 34h56l-7 8H29Z" fill="#c87f75" stroke="currentColor" strokeWidth="2"/>
+    <path d="M31 31q19-22 38 0M25 34q25-14 50 0" fill="none" stroke="currentColor" strokeWidth="2.5"/>
+    <path d="M33 42v22m34-22v22M26 65h48M43 44v20m14-20v20" stroke="currentColor" strokeWidth="2.5"/>
+    <path d="M50 8v12m-6-6h12" stroke="#d59a68" strokeWidth="2" strokeLinecap="round"/>
+  </svg>;
+  return <svg className="stamp-art" viewBox="0 0 100 76" aria-label={country + " travel emblem"}>
+    <circle cx="50" cy="38" r="26" fill="#fffdf5" fillOpacity=".45" stroke="currentColor" strokeWidth="2.5"/>
+    <path d="M24 38h52M50 12c-15 13-15 39 0 52m0-52c15 13 15 39 0 52" fill="none" stroke="currentColor" strokeWidth="2"/>
+    <path d="m76 12 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z" fill="#e4bc69" stroke="currentColor" strokeWidth="1"/>
+  </svg>;
+}
 function Passport({ trips, profile, embedded = false }: { trips: Trip[]; profile: ProfileData; embedded?: boolean }) {
   const [open, setOpen] = useState(false);
-  const [selectedStamp, setSelectedStamp] = useState<string[] | null>(null);
-  const uniqueCountries = new Set(trips.filter(trip => trip.status !== "Upcoming").map(trip => trip.country)).size;
+  const [selectedStamp, setSelectedStamp] = useState<PassportStamp | null>(null);
+  const stampEntries = useMemo(() => {
+    const byCountry = new Map<string, Trip[]>();
+    trips.filter(trip => trip.status !== "Upcoming").forEach(trip => {
+      const key = normalizeCountry(trip.country);
+      const existing = byCountry.get(key) || [];
+      existing.push(trip);
+      byCountry.set(key, existing);
+    });
+
+    return Array.from(byCountry.entries()).map(([key, countryTrips]) => {
+      const firstTrip = [...countryTrips].sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
+      const design = countryStampDesigns[key] || {
+        name: firstTrip.country.toUpperCase(),
+        detail: "TRAVEL ENTRY",
+        style: "stamp-blue",
+      };
+      const date = new Date(firstTrip.startDate + "T00:00:00")
+        .toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+        .toUpperCase();
+      return {
+        country: firstTrip.country,
+        name: design.name,
+        detail: design.detail,
+        style: design.style,
+        date,
+        tripCount: countryTrips.length,
+      };
+    });
+  }, [trips]);
+  const totalTrips = trips.filter(trip => trip.status !== "Upcoming").length;
+  const totalMemories = trips.filter(trip => trip.status !== "Upcoming").reduce((total, trip) => total + trip.memories.length, 0);
+
   return <div className={embedded ? "screen passport-screen world-embedded" : "screen passport-screen"}>
-    {!embedded && <AppHeader title="Passport" eyebrow="BON VOYAGE" action={<button className="round-button"><Icon name="share"/></button>}/>} 
-    <button className={`passport-book ${open ? "open" : ""}`} onClick={() => setOpen(!open)}>
+    {!embedded && <AppHeader title="Passport" eyebrow="BON VOYAGE" action={<button className="round-button"><Icon name="share"/></button>}/>}
+    <button className={`passport-book ${open ? "open" : ""}`} onClick={() => setOpen(!open)} aria-label={open ? "Close passport" : "Open passport"}>
       <div className="passport-cover"><div className="passport-emblem">✦<Icon name="globe" size={42}/></div><h2>BON VOYAGE</h2><p>PASSPORT</p><small>Every journey deserves a story</small></div>
       <div className="passport-page"><p>PROPERTY OF</p><h2>{profile.name}</h2><span>TRAVELLER · STORYTELLER</span><div className="passport-code">BV 08 12 28</div></div>
     </button>
     <p className="tap-hint">{open ? "Tap to close passport" : "Tap to open your passport"}</p>
     <div className="passport-summary">
-      <div><strong>{uniqueCountries}</strong><span>countries</span></div><div><strong>3</strong><span>continents</span></div><div><strong>{trips.length + 7}</strong><span>trips</span></div>
+      <div><strong>{stampEntries.length}</strong><span>countries</span></div>
+      <div><strong>{totalTrips}</strong><span>trips</span></div>
+      <div><strong>{totalMemories}</strong><span>memories</span></div>
     </div>
-    <div className="section-title"><div><p className="eyebrow coral">YOUR COLLECTION</p><h2>Travel stamps</h2></div><button>Sort</button></div>
-    <div className="stamp-grid">
-      {stamps.map(([name, detail, date, style], i) => <button className={`stamp ${style}`} key={name} onClick={() => setSelectedStamp([name, detail, date, style])} style={{transform: `rotate(${i % 2 ? 3 : -3}deg)`}}><div className="stamp-inner"><span>{detail}</span><b>{i === 0 ? "♨" : i === 1 ? "♜" : i === 2 ? "⌂" : i === 3 ? "☼" : "✦"}</b><h3>{name}</h3><small>{date}</small></div></button>)}
+    <div className="section-title">
+      <div><p className="eyebrow coral">YOUR COLLECTION</p><h2>Travel stamps</h2></div>
+      <span>{stampEntries.length} collected</span>
     </div>
-    {selectedStamp && <div className="modal-layer" onClick={() => setSelectedStamp(null)}><div className="stamp-detail" onClick={event => event.stopPropagation()}><button className="close-float" onClick={() => setSelectedStamp(null)}><Icon name="close"/></button><div className={`stamp stamp-large ${selectedStamp[3]}`}><div className="stamp-inner"><span>{selectedStamp[1]}</span><b>✦</b><h3>{selectedStamp[0]}</h3><small>{selectedStamp[2]}</small></div></div><p className="eyebrow coral">PASSPORT ENTRY</p><h2>{selectedStamp[0]}</h2><p>{trips.filter(trip => trip.country.toUpperCase().includes(selectedStamp[0].split(" ")[0])).length || 1} trips recorded under this stamp. Repeat visits add stories, never duplicates.</p></div></div>}
+    {stampEntries.length > 0 ? <div className="stamp-grid">
+      {stampEntries.map((stamp, index) => <button className={`stamp ${stamp.style}`} key={stamp.country} onClick={() => setSelectedStamp(stamp)} style={{ transform: `rotate(${index % 2 ? 3 : -3}deg)` }}>
+        <div className="stamp-inner">
+          <span>{stamp.detail}</span>
+          <CountryStampArt country={stamp.country}/>
+          <h3>{stamp.name}</h3>
+          <small>{stamp.date}</small>
+        </div>
+      </button>)}
+    </div> : <div className="empty-state"><Icon name="passport" size={30}/><h3>Your first stamp is waiting</h3><p>Complete a trip and your country stamp will appear here.</p></div>}
+    {selectedStamp && <div className="modal-layer" onClick={() => setSelectedStamp(null)}>
+      <div className="stamp-detail" onClick={event => event.stopPropagation()}>
+        <button className="close-float" onClick={() => setSelectedStamp(null)}><Icon name="close"/></button>
+        <div className={`stamp stamp-large ${selectedStamp.style}`}>
+          <div className="stamp-inner">
+            <span>{selectedStamp.detail}</span>
+            <CountryStampArt country={selectedStamp.country}/>
+            <h3>{selectedStamp.name}</h3>
+            <small>{selectedStamp.date}</small>
+          </div>
+        </div>
+        <p className="eyebrow coral">PASSPORT ENTRY</p>
+        <h2>{selectedStamp.name}</h2>
+        <p>{selectedStamp.tripCount} {selectedStamp.tripCount === 1 ? "trip" : "trips"} recorded in {selectedStamp.country}. Every visit adds another story to your collection.</p>
+      </div>
+    </div>}
   </div>;
 }
-
 function MyWorld({ data, open, openScrapbook }: { data: AppData; open: (m: Modal) => void; openScrapbook: () => void }) {
   const [section, setSection] = useState<"globe" | "passport">("globe");
 
