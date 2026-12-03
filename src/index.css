@@ -509,6 +509,240 @@ button, a, input, select, textarea {
 }
 
 
+/* DIY scrapbook: editable title elements and Instagram-ready canvas */
+.diy-builder {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.diy-builder .builder-nav {
+  flex: 0 0 70px;
+}
+.diy-builder .builder-nav-title {
+  min-width: 0;
+  flex: 1;
+}
+.diy-builder .builder-nav-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+.diy-builder .builder-nav-actions button {
+  min-height: 38px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #8065a9;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.diy-builder .builder-nav-actions .diy-share-button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #e3f3f7;
+  color: #42586d;
+}
+.diy-builder .builder-nav-actions button:disabled {
+  opacity: .55;
+}
+.diy-builder .diy-toolbar {
+  flex: 0 0 58px;
+  height: 58px;
+  gap: 6px;
+}
+.diy-builder .diy-toolbar button,
+.diy-builder .diy-toolbar label {
+  min-height: 44px;
+  gap: 3px;
+  font-size: 9px;
+  border-radius: 12px;
+}
+.diy-builder .diy-toolbar svg {
+  width: 19px;
+  height: 19px;
+}
+.diy-builder .diy-toolbar button:disabled {
+  opacity: .38;
+  cursor: not-allowed;
+}
+.diy-format-switch {
+  flex: 0 0 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 10px;
+  background: var(--cream);
+}
+.diy-format-switch button {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 1px solid #ddd2c9;
+  border-radius: 999px;
+  background: #fffdf8;
+  color: #776c65;
+  font-size: 9px;
+  white-space: nowrap;
+}
+.diy-format-switch button.active {
+  border-color: #a8c8d7;
+  background: #e3f3f7;
+  color: #42586d;
+}
+.diy-format-switch small {
+  color: #8b7e74;
+  font-size: 8px;
+  letter-spacing: .4px;
+}
+.diy-canvas-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+  overflow: hidden;
+}
+.diy-builder .diy-canvas {
+  height: auto;
+  margin: 0;
+  flex: none;
+  border-radius: 18px;
+  box-shadow: 0 8px 24px #5d49301a, inset 0 0 0 1px #d9c9b9;
+}
+.diy-builder .diy-canvas.diy-format-story {
+  width: min(calc(100% - 20px), calc((100dvh - 280px) * .5625));
+  aspect-ratio: 9 / 16;
+}
+.diy-builder .diy-canvas.diy-format-page {
+  width: min(calc(100% - 20px), calc((100dvh - 280px) * .8));
+  aspect-ratio: 4 / 5;
+}
+.diy-builder .diy-item {
+  display: block;
+  z-index: 2;
+}
+.diy-builder .diy-item-text {
+  padding: 0;
+  background: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.diy-builder .diy-item-text-country {
+  width: 84%;
+  font: 700 10px "DM Sans", sans-serif;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  color: var(--ink);
+  text-align: left;
+}
+.diy-builder .diy-item-text-title {
+  width: 88%;
+  font: 400 clamp(25px, 7vw, 34px)/1.05 "DM Serif Display", serif;
+  color: var(--ink);
+  text-align: left;
+}
+.diy-builder .diy-item-text-normal {
+  width: 45%;
+  font: 14px "Nothing You Could Do", cursive;
+  text-align: left;
+}
+.diy-builder .diy-text-content {
+  display: block;
+}
+.diy-builder .diy-canvas.diy-format-story .diy-item-photo {
+  width: 42%;
+  height: 26%;
+}
+.diy-builder .diy-canvas.diy-format-page .diy-item-photo {
+  width: 43%;
+  height: 32%;
+}
+.diy-brand-mark {
+  position: absolute;
+  right: 6%;
+  bottom: 4%;
+  z-index: 1;
+  color: #607b91;
+  font: 700 7px "DM Sans", sans-serif;
+  letter-spacing: 1.5px;
+  opacity: .75;
+  pointer-events: none;
+}
+.diy-brand-mark span {
+  color: #d99b91;
+}
+.diy-builder .diy-canvas.is-exporting .diy-item.selected {
+  outline: none !important;
+}
+.diy-builder .diy-controls {
+  flex: 0 0 61px;
+  height: 61px;
+  gap: 8px;
+}
+.diy-builder .diy-controls > div {
+  flex-shrink: 0;
+  gap: 6px;
+}
+.diy-builder .diy-controls input {
+  min-height: 42px;
+  font-size: 11px;
+}
+.diy-builder .swatch {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+.diy-share-status {
+  position: absolute;
+  z-index: 8;
+  left: 14px;
+  right: 14px;
+  bottom: calc(70px + env(safe-area-inset-bottom));
+  margin: 0;
+  padding: 10px 13px;
+  border: 1px solid #d9e6e9;
+  border-radius: 12px;
+  background: #fffdf8;
+  box-shadow: 0 5px 18px #42586d20;
+  color: #42586d;
+  font-size: 11px;
+  line-height: 1.4;
+}
+@media (max-height: 720px) {
+  .diy-builder .builder-nav {
+    flex-basis: 62px;
+    height: 62px;
+  }
+  .diy-builder .diy-toolbar {
+    flex-basis: 52px;
+    height: 52px;
+  }
+  .diy-format-switch {
+    flex-basis: 38px;
+  }
+  .diy-builder .diy-controls {
+    flex-basis: 58px;
+    height: 58px;
+  }
+  .diy-builder .diy-canvas.diy-format-story {
+    width: min(calc(100% - 20px), calc((100dvh - 235px) * .5625));
+  }
+  .diy-builder .diy-canvas.diy-format-page {
+    width: min(calc(100% - 20px), calc((100dvh - 235px) * .8));
+  }
+}
+
+
 /* Bon Voyage UX refresh — four-tab navigation, clearer actions and mobile hierarchy */
 :root {
   --cream: #fcfaf5;
