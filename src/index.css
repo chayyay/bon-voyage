@@ -1418,3 +1418,11 @@ h2 { font-size: 23px; }
   .form-sheet label { min-width: 0; }
   .form-sheet input:not([type="checkbox"]):not([type="radio"]), .form-sheet select, .form-sheet textarea { box-sizing: border-box; min-width: 0; max-width: 100%; }
 }
+
+/* Consistent native form controls; 16px avoids iOS focus magnification. */
+.form-sheet label input:not([type="file"]):not([type="checkbox"]):not([type="radio"]), .form-sheet label select, .form-sheet label textarea { font-family: "DM Sans", system-ui, sans-serif; font-size: 16px !important; font-weight: 500; letter-spacing: normal; color: var(--ink); line-height: 1.25; }
+.form-sheet label input:not([type="file"]):not([type="checkbox"]):not([type="radio"]), .form-sheet label select { height: 48px; min-height: 48px; padding: 0 13px; box-sizing: border-box; }
+.form-sheet label select { display: block; }
+.form-sheet .date-row input[type="date"] { padding: 0 10px; }
+.form-sheet label input::placeholder,.form-sheet label textarea::placeholder { font-weight: 500; }
+@media (max-width:699px) { html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } .phone .form-sheet input:not([type="file"]):not([type="checkbox"]):not([type="radio"]), .phone .form-sheet select, .phone .form-sheet textarea { font-size:16px !important; } }
