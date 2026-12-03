@@ -1382,3 +1382,8 @@ h2 { font-size: 23px; }
 .form-sheet .date-row input[type="date"]::-webkit-date-and-time-value { margin: 0; padding: 0; min-height: 0; height: auto; line-height: normal; text-align: left; }
 .form-sheet .date-row input[type="date"]::-webkit-datetime-edit { display: inline-flex; align-items: center; padding: 0; line-height: normal; }
 .form-sheet .date-row input[type="date"]::-webkit-datetime-edit-fields-wrapper { padding: 0; }
+
+/* Separate the miniature atlas from the destination information card. */
+.destination-view .destination-card { margin: 16px 7px 0; }
+.diorama-3d .scene-labels { bottom: 16px; gap: 6px; }
+@media (max-width: 699px) { .destination-view .destination-card { margin-top: 16px; } .diorama-3d .scene-labels { bottom: 16px; } }
