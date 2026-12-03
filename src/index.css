@@ -1372,3 +1372,7 @@ h2 { font-size: 23px; }
 .form-sheet .date-row input[type="date"] { display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; padding: 0 8px; font-size: 16px; -webkit-appearance: none; appearance: none; }
 .form-sheet .date-row input[type="date"]::-webkit-date-and-time-value { min-width: 0; text-align: left; }
 @media(max-width: 360px){.form-sheet .date-row{grid-template-columns: minmax(0,1fr);gap:0;}}
+
+/* Profile details scroll in the visible viewport above the persistent navigation. */
+.profile-detail-screen { top: 0; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); height: auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; touch-action: pan-y; padding-bottom: 32px; }
+@media (max-width: 699px) { .profile-detail-screen { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); padding-bottom: 36px; } }
