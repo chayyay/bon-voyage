@@ -786,16 +786,16 @@ function inferLandmarkKind(name: string, terrain: Terrain): LandmarkKind {
   const value = name.toLowerCase();
   if (/eiffel/.test(value)) return "eiffel";
   if (/colosseum|amphitheatre/.test(value)) return "colosseum";
-  if (/mont saint-michel|castle|citadel|fortress|fort\\b|dzong|abbey/.test(value)) return "castle";
+  if (/mont saint-michel|castle|citadel|fortress|fort\b|dzong|abbey/.test(value)) return "castle";
   if (/pyramid/.test(value)) return "pyramid";
   if (/opera house/.test(value)) return "opera";
   if (/statue|moai|mermaid|redeemer|monument/.test(value)) return "statue";
   if (/pagoda|shwedagon|bagan/.test(value)) return "pagoda";
   if (/mosque/.test(value)) return "mosque";
   if (/cathedral|church|basilica/.test(value)) return "church";
-  if (/temple|monastery|acropolis|angkor|\\bwat\\b|persepolis/.test(value)) return "temple";
+  if (/temple|monastery|acropolis|angkor|\bwat\b|persepolis/.test(value)) return "temple";
   if (/windmill/.test(value)) return "windmill";
-  if (/waterfall|falls\\b/.test(value)) return "waterfall";
+  if (/waterfall|falls\b/.test(value)) return "waterfall";
   if (/fjord|milford sound|geirangerfjord/.test(value)) return "fjord";
   if (/glacier|iceberg|icefjord|penguin colony/.test(value)) return "glacier";
   if (/bridge/.test(value)) return "bridge";
@@ -804,7 +804,7 @@ function inferLandmarkKind(name: string, terrain: Terrain): LandmarkKind {
   if (/lake|lagoon|backwaters/.test(value)) return "lake";
   if (/reef/.test(value)) return "reef";
   if (/beach|coast|island|archipelago|ocean|sea coast|shore|bay/.test(value)) return "beach";
-  if (/great wall|wall\\b|walls\\b/.test(value)) return "wall";
+  if (/great wall|wall\b|walls\b/.test(value)) return "wall";
   if (/mount|peak|mountain|alps|highlands|matterhorn|everest|k2/.test(value)) return "mountain";
   if (/volcano|crater/.test(value)) return "volcano";
   if (/bamboo/.test(value)) return "bamboo";
