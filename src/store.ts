@@ -106,11 +106,87 @@ export const initialData: AppData = {
 
 const STORAGE_KEY = "bon-voyage-data-v3";
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function safeString(value: unknown, fallback: string) {
+  return typeof value === "string" ? value : fallback;
+}
+
+function restoreAppData(value: unknown): AppData {
+  if (!isRecord(value)) return initialData;
+
+  const savedProfile = isRecord(value.profile) ? value.profile : {};
+  const tripsSource = Array.isArray(value.trips) ? value.trips : initialData.trips;
+  const collectionsSource = Array.isArray(value.collections) ? value.collections : initialData.collections;
+  const placesSource = Array.isArray(value.places) ? value.places : initialData.places;
+
+  const trips: Trip[] = tripsSource.filter(isRecord).map((trip, index) => {
+    const memoriesSource = Array.isArray(trip.memories) ? trip.memories : [];
+    const memories: Memory[] = memoriesSource.filter(isRecord).map((item, memoryIndex) => ({
+      id: safeString(item.id, `restored-memory-${index}-${memoryIndex}`),
+      caption: safeString(item.caption, ""),
+      note: safeString(item.note, ""),
+      date: safeString(item.date, ""),
+      location: safeString(item.location, ""),
+      tags: Array.isArray(item.tags) ? item.tags.filter((tag): tag is string => typeof tag === "string") : [],
+      ...(typeof item.media === "string" ? { media: item.media } : {}),
+      ...(item.mediaType === "image" || item.mediaType === "video" ? { mediaType: item.mediaType } : {}),
+    }));
+
+    const status = trip.status === "Ongoing" || trip.status === "Upcoming" || trip.status === "Past"
+      ? trip.status
+      : "Past";
+
+    return {
+      ...(trip as unknown as Trip),
+      id: safeString(trip.id, `restored-trip-${index}`),
+      name: safeString(trip.name, "Untitled trip"),
+      destination: safeString(trip.destination, ""),
+      country: safeString(trip.country, ""),
+      startDate: safeString(trip.startDate, ""),
+      endDate: safeString(trip.endDate, ""),
+      status,
+      private: typeof trip.private === "boolean" ? trip.private : false,
+      companions: safeString(trip.companions, ""),
+      quadrant: typeof trip.quadrant === "number" && Number.isFinite(trip.quadrant) ? trip.quadrant : index % 4,
+      memories,
+    };
+  });
+
+  const collections: Collection[] = collectionsSource.filter(isRecord).map((item, index) => ({
+    id: safeString(item.id, `restored-collection-${index}`),
+    name: safeString(item.name, "Untitled collection"),
+    color: safeString(item.color, "sage"),
+    memories: typeof item.memories === "number" && Number.isFinite(item.memories) ? item.memories : 0,
+  }));
+
+  const places: Place[] = placesSource.filter(isRecord).map((item, index) => ({
+    id: safeString(item.id, `restored-place-${index}`),
+    name: safeString(item.name, "Saved place"),
+    country: safeString(item.country, ""),
+    note: safeString(item.note, ""),
+  }));
+
+  return {
+    profile: {
+      name: safeString(savedProfile.name, initialData.profile.name),
+      username: safeString(savedProfile.username, initialData.profile.username),
+      home: safeString(savedProfile.home, initialData.profile.home),
+      bio: safeString(savedProfile.bio, initialData.profile.bio),
+    },
+    trips,
+    collections,
+    places,
+  };
+}
+
 export function useAppData() {
   const [data, setData] = useState<AppData>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? { ...initialData, ...JSON.parse(saved) } : initialData;
+      return saved ? restoreAppData(JSON.parse(saved)) : initialData;
     } catch {
       return initialData;
     }
