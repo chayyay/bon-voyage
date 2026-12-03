@@ -149,13 +149,14 @@ function restoreAppData(value: unknown): AppData {
       const id = safeString(item.id, `restored-memory-${index}-${memoryIndex}`);
       const demoMemory = initialData.trips.flatMap(seedTrip => seedTrip.memories).find(seed => seed.id === id);
       const legacyMissingPhoto = typeof item.media === "string" && item.media.startsWith("/memories/");
-      const needsDemoPhoto = (typeof item.media !== "string" || legacyMissingPhoto) && Boolean(demoMemory?.media);
+      const needsDemoText = typeof item.media !== "string" && Boolean(demoMemory?.media);
+      const needsDemoPhoto = (needsDemoText || legacyMissingPhoto) && Boolean(demoMemory?.media);
       return {
         id,
-        caption: needsDemoPhoto ? demoMemory!.caption : safeString(item.caption, ""),
-        note: needsDemoPhoto ? demoMemory!.note : safeString(item.note, ""),
+        caption: needsDemoText ? demoMemory!.caption : safeString(item.caption, ""),
+        note: needsDemoText ? demoMemory!.note : safeString(item.note, ""),
         date: safeString(item.date, ""),
-        location: needsDemoPhoto ? demoMemory!.location : safeString(item.location, ""),
+        location: needsDemoText ? demoMemory!.location : safeString(item.location, ""),
         tags: Array.isArray(item.tags) ? item.tags.filter((tag): tag is string => typeof tag === "string") : [],
         ...(needsDemoPhoto && demoMemory?.media
           ? { media: demoMemory.media, mediaType: "image" as const }
