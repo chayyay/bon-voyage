@@ -1534,7 +1534,7 @@ function ActionModal({ modal, close, setModal, data, activeTripId, addTrip, addM
     const values = Object.fromEntries(new FormData(event.currentTarget).entries());
     if (modal === "trip") {
       const country = String(values.country);
-      addTrip({ id: makeId("trip"), name: String(values.name), destination: String(values.destination), country, startDate: String(values.startDate), endDate: String(values.endDate), status: String(values.status) as Trip["status"], private: values.private === "on", companions: String(values.companions), quadrant: data.trips.length % 4, cover: media.data, memories: [] });
+      addTrip({ id: makeId("trip"), name: String(values.name), destination: String(values.destination), country, startDate: String(values.startDate), endDate: String(values.endDate), status: String(values.status) as Trip["status"], private: true, companions: String(values.companions), quadrant: data.trips.length % 4, cover: media.data, memories: [] });
     } else if (modal === "memory") {
       addMemory(String(values.tripId), { id: makeId("memory"), caption: String(values.caption), note: String(values.note), date: String(values.date), location: String(values.location), tags: String(values.tags).split(",").map(tag => tag.trim()).filter(Boolean), media: media.data, mediaType: media.type });
     } else if (modal === "collection") {
@@ -1556,7 +1556,6 @@ function ActionModal({ modal, close, setModal, data, activeTripId, addTrip, addM
       <div className="date-row"><label>Start date<input name="startDate" required type="date"/></label><label>End date<input name="endDate" required type="date"/></label></div>
       <label>Travel companions<input name="companions" placeholder="Maya, Theo (optional)"/></label>
       <label>Status<select name="status"><option>Upcoming</option><option>Ongoing</option><option>Past</option></select></label>
-      <label className="check-label"><input type="checkbox" name="private"/> <Icon name="lock" size={16}/> Keep this trip private</label>
     </>}
     {modal === "memory" && <>
       <label className="upload-box">{media.data ? media.type === "video" ? <video src={media.data} controls/> : <img src={media.data} alt="Upload preview"/> : <><Icon name="camera" size={28}/><b>Add a photo or short video</b><span>Videos must be under 2 MB for local storage</span></>}<input type="file" accept="image/*,video/*" onChange={event => upload(event.target.files?.[0])}/></label>

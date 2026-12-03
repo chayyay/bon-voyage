@@ -1365,3 +1365,10 @@ h2 { font-size: 23px; }
 .journal-title p { font-size: 11px; }
 .journal-title span { font-size: 13px; }
 @media(max-width:360px){.journal-buttons button{font-size:13px;}.journal-buttons .journal-story-button{font-size:14px;}.journal-meta div{padding:10px;}}
+
+/* Prevent native iOS date controls from overflowing their grid columns. */
+.form-sheet .date-row { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.form-sheet .date-row > label { min-width: 0; }
+.form-sheet .date-row input[type="date"] { display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; padding: 0 8px; font-size: 16px; -webkit-appearance: none; appearance: none; }
+.form-sheet .date-row input[type="date"]::-webkit-date-and-time-value { min-width: 0; text-align: left; }
+@media(max-width: 360px){.form-sheet .date-row{grid-template-columns: minmax(0,1fr);gap:0;}}
