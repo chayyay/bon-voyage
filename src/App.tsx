@@ -219,7 +219,11 @@ function countryMemoryFor(name: string, appData: AppData, feature?: CountryFeatu
   const key = normalizeCountry(name);
   const trips = appData.trips.filter(trip => trip.status !== "Upcoming" && normalizeCountry(trip.country) === key);
   const places = appData.places.filter(place => normalizeCountry(place.country) === key);
-  if (!trips.length && !places.length) return undefined;
+  const placeNames = new Set([
+    ...trips.flatMap(trip => trip.memories.map(memory => memory.location.trim()).filter(Boolean)),
+    ...places.map(place => place.name.trim()).filter(Boolean),
+  ].map(normalizeCountry));
+  if (!trips.length && !placeNames.size) return undefined;
   const metadata = countryMetadata[name];
   const center = metadata || featureCenter(feature);
   const code = metadata?.code || String(feature?.properties.ISO_A2_EH || feature?.properties.ISO_A2 || "");
@@ -227,7 +231,7 @@ function countryMemoryFor(name: string, appData: AppData, feature?: CountryFeatu
     code,
     trips: trips.length,
     memories: trips.reduce((total, trip) => total + trip.memories.length, 0),
-    places: places.length,
+    places: placeNames.size,
     photo: trips[0]?.quadrant ?? metadata?.photo ?? 0,
     lat: center.lat,
     lng: center.lng,
@@ -237,6 +241,17 @@ function countryMemoryFor(name: string, appData: AppData, feature?: CountryFeatu
 const flagEmoji = (code: string) => /^[a-z]{2}$/i.test(code)
   ? String.fromCodePoint(...code.toUpperCase().split("").map(char => 127397 + char.charCodeAt(0)))
   : "✦";
+
+const escapeTooltipText = (value: string) => {
+  const entities: Record<string, string> = {
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  };
+  return value.replace(/[&<>"']/g, character => entities[character] ?? character);
+};
+
+function scrapbookTemplateSlug(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
 
 function featureName(feature: CountryFeature) {
   return String(feature.properties.ADMIN || feature.properties.NAME || feature.properties.SOVEREIGNT || "Unknown");
@@ -341,9 +356,17 @@ function Explore({ data, openScrapbook, onAddToWishlist, embedded = false }: { d
             const country = item as CountryFeature;
             const name = featureName(country);
             const memory = countryMemoryFor(name, dataRef.current, country);
-            return "<div class='globe-tooltip'><b>" + name + "</b><span>" +
-              (memory ? memory.trips + " trips · " + memory.memories + " memories" : "Yet to explore") +
-              "</span></div>";
+            const safeName = escapeTooltipText(name);
+            if (!memory) return "<div class='globe-tooltip'><b>" + safeName + "</b><span>Yet to explore</span></div>";
+            const journalPlaces = getExploredPlaceGroups(dataRef.current)
+              .find(group => normalizeCountry(group.country) === normalizeCountry(name))?.places || [];
+            const placeRows = journalPlaces.slice(0, 3)
+              .map(place => "<li>" + escapeTooltipText(place) + "</li>").join("");
+            return "<div class='globe-tooltip globe-journal-tooltip'>" +
+              "<small>HIGHLIGHT JOURNAL</small><b>" + safeName + "</b>" +
+              "<span>" + memory.trips + " trips · " + memory.memories + " memories · " + journalPlaces.length + " places</span>" +
+              (placeRows ? "<ul>" + placeRows + "</ul>" : "") +
+              "<em>Tap to open this country</em></div>";
           })
           .onPolygonClick(item => {
             const country = item as CountryFeature;
@@ -952,11 +975,26 @@ function MemoryEditor({ memory, onSave, onClose }: { memory: Memory; onSave: (it
   </div>;
 }
 
-const scrapbookTemplates = ["Vintage Postcard", "Summer Memories", "Film Camera Diary", "Pastel Travel Journal", "European Summer"];
+const scrapbookTemplates = [
+  "Vintage Postcard",
+  "Summer Memories",
+  "Film Camera Diary",
+  "Pastel Travel Journal",
+  "European Summer",
+  "Photo Dump · Aesthetic Grid",
+  "Photo Dump · Torn Paper",
+  "Rustic Picnic Collage",
+];
+
+const scrapbookTemplatePreviews: Record<string, string> = {
+  "Photo Dump · Aesthetic Grid": "/assets/template-photo-dump-grid.webp",
+  "Photo Dump · Torn Paper": "/assets/template-photo-dump-torn.webp",
+  "Rustic Picnic Collage": "/assets/template-rustic-picnic.webp",
+};
 
 function MagicBuilder({ trip, close, save }: { trip: Trip; close: () => void; save: (scrapbook: ScrapbookData) => void }) {
   const [selected, setSelected] = useState(trip.memories.map(item => item.id));
-  const [template, setTemplate] = useState(scrapbookTemplates[0]);
+  const [template, setTemplate] = useState(trip.scrapbook?.template || scrapbookTemplates[0]);
   const [description, setDescription] = useState("");
   const [generated, setGenerated] = useState(false);
   const picked = trip.memories.filter(item => selected.includes(item.id));
@@ -968,7 +1006,7 @@ function MagicBuilder({ trip, close, save }: { trip: Trip; close: () => void; sa
     <div className="builder-scroll">
       <p className="eyebrow coral">STEP 1 · CHOOSE MEMORIES</p><h2>Select the moments to include</h2>
       <div className="memory-picker">{trip.memories.map((item, index) => <button className={selected.includes(item.id) ? "selected" : ""} onClick={() => setSelected(selected.includes(item.id) ? selected.filter(id => id !== item.id) : [...selected, item.id])} key={item.id}><Photo quadrant={(trip.quadrant + index) % 4} src={item.mediaType === "image" ? item.media : undefined}/><span><Icon name="check" size={14}/></span><b>{item.caption}</b></button>)}</div>
-      <p className="eyebrow coral">STEP 2 · PICK A LOOK</p><div className="template-picker">{scrapbookTemplates.map((item, index) => <button className={`${template === item ? "selected" : ""} template-${index}`} onClick={() => setTemplate(item)} key={item}><i/><span>{item}</span></button>)}</div>
+      <p className="eyebrow coral">STEP 2 · PICK A LOOK</p><div className="template-picker">{scrapbookTemplates.map((item, index) => <button className={`${template === item ? "selected" : ""} template-${index}`} onClick={() => setTemplate(item)} key={item}><i style={scrapbookTemplatePreviews[item] ? { backgroundImage: `url(${scrapbookTemplatePreviews[item]})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}/><span>{item}</span></button>)}</div>
       <label className="builder-label">A few words about this trip<textarea value={description} onChange={event => setDescription(event.target.value)} placeholder="Rainy nights, tiny cafes, and getting happily lost..."/></label>
       {!generated ? <button className="magic-generate" onClick={generate} disabled={!picked.length}><Icon name="spark"/> Create editable suggestions</button> : <div className="generated-story"><span><Icon name="spark" size={16}/> Locally generated suggestion</span><input value={`${trip.destination} — a travel story`} readOnly/><textarea value={story} onChange={event => setStory(event.target.value)}/><p>No external AI is connected. Edit anything before saving.</p></div>}
     </div>
@@ -992,6 +1030,7 @@ function DiyBuilder({ trip, close, save }: { trip: Trip; close: () => void; save
   const [items, setItems] = useState<ScrapbookData["items"]>(() => savedDiy ? savedDiy.items : initialItems);
   const [background, setBackground] = useState(savedDiy?.background || "paper");
   const [format, setFormat] = useState<"story" | "page">(savedDiy?.format || "story");
+  const [template, setTemplate] = useState(savedDiy?.template || "Vintage Postcard");
   const [selected, setSelected] = useState<string | null>(null);
   const [text, setText] = useState(savedDiy?.story || "");
   const [sharing, setSharing] = useState(false);
@@ -1013,6 +1052,61 @@ function DiyBuilder({ trip, close, save }: { trip: Trip; close: () => void; save
     const id = makeId(type);
     setItems(current => [...current, { id, type, value, x: 35, y: 42, rotate: type === "tape" ? -8 : 0 }]);
     setSelected(id);
+  };
+
+  const applyTemplate = (name: string) => {
+    setTemplate(name);
+    const photoItem = (memory: Memory, index: number, x: number, y: number, rotate = 0): ScrapbookData["items"][number] => ({
+      id: memory.id,
+      type: "photo",
+      value: memory.media || "q" + ((trip.quadrant + index) % 4),
+      x, y, rotate,
+    });
+    const textItem = (value: string, x: number, y: number, style: "country" | "title" | "normal" = "normal", rotate = 0): ScrapbookData["items"][number] => ({
+      id: makeId("template-text"), type: "text", value, x, y, rotate, style,
+    });
+
+    if (name === "Photo Dump · Aesthetic Grid") {
+      setFormat("story");
+      setBackground("sage");
+      const photos = trip.memories.slice(0, 5).map((memory, index) => index === 0
+        ? photoItem(memory, index, 5, 34, -3)
+        : photoItem(memory, index, 54, 7 + (index - 1) * 22, 0));
+      setItems([
+        textItem(trip.country.toUpperCase(), 7, 6, "country"),
+        textItem("photo dump", 7, 13, "title", -2),
+        ...photos,
+        { id: makeId("sticker"), type: "sticker", value: "✦", x: 82, y: 26, rotate: 12 },
+      ]);
+    } else if (name === "Photo Dump · Torn Paper") {
+      setFormat("story");
+      setBackground("paper");
+      const photos = trip.memories.slice(0, 6).map((memory, index) =>
+        photoItem(memory, index, index % 2 ? 52 : 5, 19 + Math.floor(index / 2) * 25, index % 2 ? 3 : -3));
+      setItems([
+        textItem(trip.country.toUpperCase(), 7, 5, "country"),
+        textItem("photo dump", 7, 11, "title"),
+        ...photos,
+        { id: makeId("sticker"), type: "sticker", value: "♥", x: 43, y: 87, rotate: -10 },
+      ]);
+    } else if (name === "Rustic Picnic Collage") {
+      setFormat("page");
+      setBackground("paper");
+      const photos = trip.memories.slice(0, 4).map((memory, index) => index === 0
+        ? photoItem(memory, index, 5, 25, -3)
+        : photoItem(memory, index, 57, 8 + (index - 1) * 29, index % 2 ? 2 : -2));
+      setItems([
+        textItem(trip.country.toUpperCase(), 7, 5, "country"),
+        textItem("A picnic story", 7, 11, "title"),
+        ...photos,
+        { id: makeId("sticker"), type: "sticker", value: "✿", x: 80, y: 86, rotate: 8 },
+      ]);
+    } else {
+      setFormat("story");
+      setBackground("paper");
+      setItems(initialItems);
+    }
+    setSelected(null);
   };
 
   const shareStory = async () => {
@@ -1083,7 +1177,7 @@ function DiyBuilder({ trip, close, save }: { trip: Trip; close: () => void; save
 
   const saveDesign = () => save({
     mode: "diy",
-    template: format === "story" ? "Instagram Story 9:16" : "Custom scrapbook page",
+    template,
     title: trip.name,
     story: text,
     background,
@@ -1118,6 +1212,13 @@ function DiyBuilder({ trip, close, save }: { trip: Trip; close: () => void; save
       }}><Icon name="trash"/> Remove</button>
     </div>
 
+    <div className="template-picker diy-template-picker" role="group" aria-label="Scrapbook templates">
+      {scrapbookTemplates.map((item, index) => <button type="button" className={`${template === item ? "selected" : ""} template-${index}`} key={item} onClick={() => applyTemplate(item)}>
+        <i style={scrapbookTemplatePreviews[item] ? { backgroundImage: `url(${scrapbookTemplatePreviews[item]})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}/>
+        <span>{item}</span>
+      </button>)}
+    </div>
+
     <div className="diy-format-switch" role="group" aria-label="Canvas format">
       <button type="button" className={format === "story" ? "active" : ""} onClick={() => setFormat("story")}>
         Instagram Story <small>9:16</small>
@@ -1130,17 +1231,17 @@ function DiyBuilder({ trip, close, save }: { trip: Trip; close: () => void; save
     <div className="diy-canvas-stage">
       <div
         ref={canvasRef}
-        className={"diy-canvas diy-" + background + " diy-format-" + format}
+        className={"diy-canvas diy-" + background + " diy-format-" + format + " diy-template-" + scrapbookTemplateSlug(template)}
         onPointerMove={move}
         onPointerUp={() => { drag.current = null; }}
         onPointerCancel={() => { drag.current = null; }}
         onPointerLeave={() => { drag.current = null; }}
         aria-label={format === "story" ? "Instagram Story canvas, 9 by 16" : "Scrapbook page canvas"}
       >
-        {items.map(item => <button
+        {items.map((item, itemIndex) => <button
           type="button"
           key={item.id}
-          className={"diy-item diy-item-" + item.type
+          className={"diy-item diy-item-" + item.type + " diy-item-index-" + itemIndex
             + (item.type === "text" ? " diy-item-text-" + (item.style || "normal") : "")
             + (selected === item.id ? " selected" : "")}
           style={{
@@ -1190,22 +1291,87 @@ function DiyBuilder({ trip, close, save }: { trip: Trip; close: () => void; save
 }
 function Scrapbook({ trip, close, openStory }: { trip?: Trip; close: () => void; openStory: () => void }) {
   const [page, setPage] = useState(0);
-  const memories = trip?.memories.length ? trip.memories : [];
-  const current = memories[page % Math.max(memories.length, 1)];
+  const [view, setView] = useState<"book" | "page">("book");
+  const memories = trip?.memories || [];
   const saved = trip?.scrapbook;
-  return <div className="full-screen scrapbook">
-    <div className="scrap-top"><button onClick={close}><Icon name="back"/></button><div><p>{trip?.name || "Tokyo Adventure"}</p><span>Page {page + 1} of {Math.max(3, memories.length)}</span></div><button onClick={() => navigator.share?.({ title: trip?.name || "Bon Voyage", text: saved?.story || "Every journey deserves a story." })}><Icon name="share"/></button></div>
-    <div className="scrap-paper">
-      <div className="scrap-heading"><span>{current?.date || (page === 0 ? "APRIL 12" : page === 1 ? "APRIL 13" : "APRIL 14")}</span><h1>{current?.caption || saved?.title || (page === 0 ? "Hello, Tokyo!" : page === 1 ? "A slower kind of morning" : "Lanterns after rain")}</h1><p>{current ? `${current.location} · ${trip?.country}` : "A travel story worth keeping"}</p></div>
+  const step = view === "book" ? 2 : 1;
+  const totalPages = view === "book"
+    ? Math.max(2, Math.ceil(Math.max(memories.length, 1) / 2) * 2)
+    : Math.max(3, memories.length);
+  const pageIndex = Math.min(page, Math.max(0, totalPages - step));
+  const current = memories[pageIndex % Math.max(memories.length, 1)];
+  const templateClass = saved?.template?.toLowerCase().includes("aesthetic grid")
+    ? "photo-dump-aesthetic-grid"
+    : saved?.template?.toLowerCase().includes("torn paper")
+      ? "photo-dump-torn-paper"
+      : saved?.template?.toLowerCase().includes("picnic")
+        ? "rustic-picnic-collage"
+        : "classic";
+
+  const renderBookPage = (index: number, side: "left" | "right") => {
+    const memory = memories[index];
+    const photo = memory?.mediaType === "image" ? memory.media : trip?.cover;
+    return <article className={"book-page book-page-" + side + (!memory ? " book-page-empty" : "")} key={side + "-" + index}>
+      <div className="book-page-meta">
+        <span>{memory?.date || trip?.startDate || "BON VOYAGE"}</span>
+        <span>{String(index + 1).padStart(2, "0")}</span>
+      </div>
+      <div className="book-page-copy">
+        <p>{trip?.country?.toUpperCase() || "TRAVEL JOURNAL"}</p>
+        <h2>{memory?.caption || saved?.title || (index === 0 ? "Every journey deserves a story" : "The story continues")}</h2>
+      </div>
+      <div className="book-page-photo">
+        {memory?.mediaType === "video"
+          ? <div className="book-video-placeholder">▶ VIDEO MEMORY</div>
+          : <Photo quadrant={((trip?.quadrant || 0) + index) % 4} src={photo}/>}
+      </div>
+      <p className="book-page-note">{memory?.note || saved?.story || "A little moment, saved just as it was."}</p>
+      <div className="book-page-footer">
+        <span>{memory?.location || trip?.destination || "A place to remember"}</span>
+        <b>✦</b>
+      </div>
+    </article>;
+  };
+
+  return <div className={"full-screen scrapbook scrapbook-template-" + templateClass}>
+    <div className="scrap-top">
+      <button onClick={close}><Icon name="back"/></button>
+      <div>
+        <p>{trip?.name || "Travel scrapbook"}</p>
+        <span>{saved?.template ? saved.template + " · " : ""}{view === "book" ? `Pages ${pageIndex + 1}–${Math.min(pageIndex + 2, totalPages)} of ${totalPages}` : `Page ${pageIndex + 1} of ${totalPages}`}</span>
+      </div>
+      <button onClick={() => navigator.share?.({ title: trip?.name || "Bon Voyage", text: saved?.story || "Every journey deserves a story." })}><Icon name="share"/></button>
+    </div>
+    <div className="scrap-view-switch" role="group" aria-label="Scrapbook view">
+      <button className={view === "book" ? "active" : ""} onClick={() => { setView("book"); setPage(0); }}>Book view</button>
+      <button className={view === "page" ? "active" : ""} onClick={() => { setView("page"); setPage(0); }}>Single page</button>
+    </div>
+    {view === "book" ? <div className="scrapbook-book-shell">
+      <div className="scrapbook-book" aria-label="Open scrapbook book">
+        {renderBookPage(pageIndex, "left")}
+        {renderBookPage(pageIndex + 1, "right")}
+        <span className="book-spine"/>
+      </div>
+    </div> : <div className="scrap-paper">
+      <div className="scrap-heading">
+        <span>{current?.date || (page === 0 ? "APRIL 12" : page === 1 ? "APRIL 13" : "APRIL 14")}</span>
+        <h1>{current?.caption || saved?.title || (page === 0 ? "Hello, Tokyo!" : page === 1 ? "A slower kind of morning" : "Lanterns after rain")}</h1>
+        <p>{current ? `${current.location} · ${trip?.country}` : "A travel story worth keeping"}</p>
+      </div>
       <div className="scrap-canvas">
         <div className="washi tape-one"/><div className="washi tape-two"/>
         <div className="polaroid main-polaroid"><Photo quadrant={(trip?.quadrant || 0) + page > 3 ? page % 4 : (trip?.quadrant || page)} src={current?.mediaType === "image" ? current.media : trip?.cover}/><span>{current?.caption || "Lost in the neon glow ♡"}</span></div>
         <div className="polaroid small-polaroid"><Photo quadrant={(page + 3) % 4}/><span>{current?.location || "little details"}</span></div>
         <p className="hand-note">{current?.note || saved?.story || "The city felt like a movie — busy, bright, and somehow full of tiny quiet corners."}</p>
-        <div className="scrap-stamp">{(trip?.destination || "TOKYO").toUpperCase()}<br/><b>{trip?.startDate.slice(0, 4) || "2025"}</b></div><div className="flower">✿</div><div className="star-sticker">you are<br/>here ★</div>
+        <div className="scrap-stamp">{(trip?.destination || "TRAVEL").toUpperCase()}<br/><b>{trip?.startDate.slice(0, 4) || "2025"}</b></div>
+        <div className="flower">✿</div><div className="star-sticker">you are<br/>here ★</div>
       </div>
+    </div>}
+    <div className="scrap-actions">
+      <button onClick={() => setPage(Math.max(0, pageIndex - step))} disabled={pageIndex === 0}><Icon name="back"/></button>
+      <div>{Array.from({ length: Math.ceil(totalPages / step) }, (_, index) => <i key={index} className={Math.floor(pageIndex / step) === index ? "active" : ""}/>)}</div>
+      <button onClick={() => setPage(Math.min(totalPages - step, pageIndex + step))} disabled={pageIndex + step >= totalPages}><Icon name="arrow"/></button>
     </div>
-    <div className="scrap-actions"><button onClick={() => setPage(Math.max(0, page - 1))} disabled={page === 0}><Icon name="back"/></button><div>{Array.from({ length: Math.max(3, memories.length) }, (_, x) => <i key={x} className={page === x ? "active" : ""}/>)}</div><button onClick={() => setPage(Math.min(Math.max(2, memories.length - 1), page + 1))} disabled={page >= Math.max(2, memories.length - 1)}><Icon name="arrow"/></button></div>
     <button className="ai-button" onClick={openStory}><Icon name="spark"/> {saved ? "Edit scrapbook" : "Create my travel story"}</button>
   </div>;
 }

@@ -31,7 +31,7 @@ const countryScenes: Record<string, SceneSpec> = {
   "Kazakhstan": S("canyon", "steppe", "Charyn Canyon", "Kazakh Steppe", "Almaty Mountains"),
   "Uzbekistan": S("dome", "desert", "Registan Square", "Samarkand Domes", "Silk Road"),
   "Papua New Guinea": S("mountain", "rainforest", "Kokoda Highlands", "Tropical Fjords", "Coral Coast"),
-  "Indonesia": S("cliff", "tropical", "Nusa Penida", "Bali Beach", "Borobudur"),
+  "Indonesia": S("volcano", "tropical", "Bali Beach", "Borobudur", "Mount Bromo"),
   "Argentina": S("glacier", "alpine", "Perito Moreno Glacier", "Patagonia Peaks", "Iguazú Falls"),
   "Chile": S("mountain", "alpine", "Torres del Paine", "Atacama Desert", "Easter Island Moai"),
   "Democratic Republic of the Congo": S("volcano", "rainforest", "Virunga Volcanoes", "Congo Rainforest", "Nyiragongo Crater"),
@@ -1085,70 +1085,6 @@ function buildChinaShowcase(world: THREE.Group, palette: typeof palettes[T]) {
   addRoundedTree(world, -0.15, 1.42, 0.48, "#7d9b78");
 }
 
-function buildNusaPenida(parent: THREE.Group, palette: typeof palettes[T]) {
-  const island = new THREE.Group();
-  island.position.set(-1.82, 0.04, -0.02);
-  island.scale.setScalar(0.76);
-  parent.add(island);
-
-  // Faceted limestone headland with a lush green crown, inspired by Nusa Penida.
-  const cliff = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.82, 1.05, 1.12, 8),
-    mat("#d8c8ae"),
-  );
-  cliff.scale.set(1.48, 1, 0.88);
-  cliff.position.set(-0.12, 0.56, -0.16);
-  cliff.rotation.y = 0.16;
-  cliff.castShadow = true;
-  cliff.receiveShadow = true;
-  island.add(cliff);
-
-  const grassCap = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.78, 0.91, 0.17, 8),
-    mat("#a9c58f"),
-  );
-  grassCap.scale.set(1.5, 1, 0.9);
-  grassCap.position.set(-0.12, 1.18, -0.16);
-  grassCap.rotation.y = 0.16;
-  grassCap.castShadow = true;
-  island.add(grassCap);
-
-  // A smaller rock spur creates the steep, broken island-cliff silhouette.
-  const spur = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.32, 0.52, 0.78, 6),
-    mat("#c8b89e"),
-  );
-  spur.scale.set(1.12, 1, 0.88);
-  spur.position.set(0.67, 0.40, 0.02);
-  spur.rotation.z = -0.12;
-  spur.castShadow = true;
-  island.add(spur);
-
-  addRoundedTree(island, -0.52, -0.22, 0.42, "#6e9d75");
-  addPalm(island, -0.18, -0.45, 0.42, "#6a9d78");
-
-  // Pale sand meets a bright turquoise cove below the cliffs.
-  const cove = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.62, 0.76, 0.055, 24),
-    mat("#82d5e4", 0.28),
-  );
-  cove.scale.set(1.42, 1, 0.82);
-  cove.position.set(0.55, 0.055, 0.83);
-  island.add(cove);
-
-  const beach = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.45, 0.58, 0.065, 24),
-    mat("#f4e8c9"),
-  );
-  beach.scale.set(1.48, 1, 0.72);
-  beach.position.set(0.44, 0.09, 0.66);
-  beach.rotation.y = -0.18;
-  beach.receiveShadow = true;
-  island.add(beach);
-
-  addSphere(island, 0.96, 0.09, 0.95, 0.42, 0.035, 0.20, palette.water, 0.28);
-}
-
 function buildBaliBeach(parent: THREE.Group, palette: typeof palettes[T]) {
   const beach = new THREE.Group();
   beach.position.set(1.82, 0.04, 0.64);
@@ -1260,10 +1196,39 @@ function buildBorobudur(parent: THREE.Group, palette: typeof palettes[T]) {
   addRoundedTree(temple, 1.18, -0.48, 0.44, "#75a27a");
 }
 
+function buildMountBromo(parent: THREE.Group, palette: typeof palettes[T]) {
+  const bromo = new THREE.Group();
+  bromo.position.set(-1.82, 0.04, -0.12);
+  bromo.scale.setScalar(0.78);
+  parent.add(bromo);
+
+  // The volcanic cone rises from the broad Tengger Sea of Sand.
+  const sandSea = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.12, 1.26, 0.075, 24),
+    mat("#c9b99e"),
+  );
+  sandSea.scale.set(1.35, 1, 0.82);
+  sandSea.position.set(0, 0.045, 0.18);
+  sandSea.receiveShadow = true;
+  bromo.add(sandSea);
+
+  addCone(bromo, -0.08, 0.08, -0.10, 0.92, 1.72, "#a28b75", 9);
+  addCone(bromo, -0.08, 0.08, -0.10, 0.66, 1.32, "#887563", 9);
+  addCylinder(bromo, -0.08, 1.36, -0.10, 0.18, 0.27, 0.09, "#574f48", 10);
+  addCone(bromo, -0.08, 1.43, -0.10, 0.12, 0.13, "#4f4842", 8);
+
+  // Mount Batok and the caldera ridge create the recognisable volcanic skyline.
+  addCone(bromo, 0.98, 0.08, -0.36, 0.52, 1.04, palette.rock, 8);
+  addCone(bromo, -0.92, 0.08, -0.40, 0.42, 0.76, palette.hill, 8);
+  addCloud(bromo, 0.14, 2.02, -0.10, 0.32);
+  addCloud(bromo, 0.32, 2.24, -0.10, 0.23);
+  addRoundedTree(bromo, -1.02, 0.72, 0.22, palette.foliage);
+}
+
 function buildIndonesiaShowcase(world: THREE.Group, palette: typeof palettes[T]) {
-  buildNusaPenida(world, palette);
   buildBaliBeach(world, palette);
   buildBorobudur(world, palette);
+  buildMountBromo(world, palette);
 }
 
 function makeIslandShape() {
@@ -1419,17 +1384,17 @@ export function getDestinationScene(country: string): DestinationSceneDefinition
       "Tall, sculpted limestone pillars inspired by the dramatic Zhangjiajie mountain landscape.",
     ],
     Indonesia: [
-      "Dramatic island cliffs with bright blue water and tropical scenery.",
-      "A sunny Bali beach with palm trees, shoreline, and relaxed coastal vibes.",
-      "A miniature of Borobudur with layered temple structure and surrounding greenery.",
+      "A sunny Bali beach with palm trees, a broad sandy shoreline and bright turquoise sea.",
+      "The monumental Borobudur temple with layered stone terraces, bell-shaped stupas and surrounding greenery.",
+      "Mount Bromo rising above the Tengger Sea of Sand, with a volcanic crater and neighbouring Mount Batok.",
     ],
   };
   const descriptions = curatedDescriptions[normalized];
   const regionLabels: Record<string, string> = {
     "Louvre Museum": "MUSEUM & CULTURE",
-    "Nusa Penida": "CLIFFS & TURQUOISE SEA",
     "Bali Beach": "SAND, PALMS & OCEAN",
     "Borobudur": "TEMPLE LANDMARK",
+    "Mount Bromo": "VOLCANO & SEA OF SAND",
   };
   const labels = spec.names.map((name, index) => ({
     name,
