@@ -1241,7 +1241,7 @@ export function getDestinationScene(country: string): DestinationSceneDefinition
   const descriptions = curatedDescriptions[normalized];
   const labels = spec.names.map((name, index) => ({
     name,
-    region: index === 0 ? "SIGNATURE LANDMARK" : index === 1 ? "ICONIC LANDSCAPE" : index === 2 ? "LOCAL HIGHLIGHT" : "MUSEUM & CULTURE",
+    region: name === "Louvre Museum" ? "MUSEUM & CULTURE" : index === 0 ? "SIGNATURE LANDMARK" : index === 1 ? "ICONIC LANDSCAPE" : "LOCAL HIGHLIGHT",
     description: descriptions?.[index] || (index === 0
       ? "A miniature 3D scene inspired by " + name + " and its surrounding landscape."
       : "A little scene from " + name + ", part of the " + normalized + " story."),
