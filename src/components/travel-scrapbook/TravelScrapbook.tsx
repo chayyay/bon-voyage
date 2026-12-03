@@ -134,7 +134,7 @@ export default function TravelScrapbook({
           const existingStillExists = photos.some((photo) => photo.id === existingId);
 
           if (!existingStillExists) {
-            const fallback = photos[index];
+            const fallback = photos[index % photos.length];
             if (fallback) next[key] = fallback.id;
             else delete next[key];
             changed = true;
@@ -150,7 +150,7 @@ export default function TravelScrapbook({
 
   const getPhoto = (slotId: string, fallbackIndex: number) => {
     const selectedId = photoAssignments[template + ":" + slotId];
-    return photos.find((photo) => photo.id === selectedId) || photos[fallbackIndex];
+    return photos.find((photo) => photo.id === selectedId) || (photos.length ? photos[fallbackIndex % photos.length] : undefined);
   };
 
   const assignPhoto = (slotId: string, photoId: string) => {
@@ -285,13 +285,13 @@ export default function TravelScrapbook({
                     {renderPhoto("film-3", 3, "Film photo 3", "ts-sage-film-photo")}
                   </div>
                   <div className="ts-sage-title">
-                    <span className="ts-sage-script">{date}</span>
+                    <span className="ts-sage-script">{date.toLowerCase()}</span>
                     <span className="ts-sage-pill">{storyTitle || "photo dump"}</span>
                     <span className="ts-sage-location">{location}</span>
                   </div>
                   <span className="ts-sage-star" aria-hidden="true">✦</span>
                   <span className="ts-sage-flower" aria-hidden="true">✿</span>
-                  <span className="ts-sage-arrow" aria-hidden="true">↗</span>
+                  <svg className="ts-sage-arrow" aria-hidden="true" viewBox="0 0 100 75" fill="none"><path d="M9 5 C-2 49 56 69 51 35 C44 14 28 53 56 60 Q73 65 90 48 M73 47 L92 46 L82 64" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
                 </>
               )}
 

@@ -1053,3 +1053,25 @@
   .ts-stage { width: min(100%, 405px); }
   .ts-preview-backdrop { min-height: min(78vh, 850px); }
 }
+
+/* Readable mobile story typography and unclipped labels. */
+.ts-sage-title{width:67%;max-width:67%;left:4%;gap:1.3cqw;top:39%;}
+.ts-sage-script{font-size:10cqw;line-height:1.15;white-space:normal;overflow:visible;text-overflow:clip;max-width:100%;}
+.ts-sage-pill{font-size:7.7cqw;line-height:1.08;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;padding:2.5cqw 3cqw;max-width:100%;}
+.ts-sage-location{font-size:3.1cqw;white-space:normal;overflow:visible;text-overflow:clip;}
+.ts-sage-arrow{width:23%;height:auto;left:43%;bottom:31%;transform:none;}
+.ts-torn-caption{max-width:48%;background:#f8edda;color:#34312f;text-shadow:none;padding:2cqw 2.5cqw;transform:rotate(-3deg);}
+.ts-torn-caption span{font-size:4.7cqw;line-height:1.1;overflow-wrap:anywhere;}
+.ts-torn-caption small{font-size:2.8cqw;line-height:1.2;}
+.ts-torn-photo--4{top:65%;right:-3%;width:52%;height:34%;}
+.ts-torn-photo--5{bottom:-1%;height:33%;}
+.ts-picnic-heading{top:5%;padding:3% 2%;}
+.ts-picnic-heading strong{font-size:6cqw;overflow:visible;overflow-wrap:anywhere;}
+.ts-picnic-script{font-size:5.4cqw;line-height:1.05;}
+.ts-picnic-heading small{font-size:2.7cqw;white-space:normal;overflow:visible;}
+.ts-picnic-date{font-size:3.8cqw;background:#fffdf5;padding:1cqw 2cqw;}
+.ts-picnic-bow{width:35%;height:10%;right:-2%;}
+.ts-header-copy,.ts-template-text small,.ts-field>span,.ts-trip-meta,.ts-privacy-note{font-size:13px;line-height:1.4;}
+.ts-template-text strong,.ts-field input,.ts-field select,.ts-export-button,.ts-save-button{font-size:14px;}
+.ts-section-label,.ts-eyebrow,.ts-preview-note{font-size:12px;}
+@media(max-width:600px){.ts-header{flex-wrap:wrap;}.ts-header-actions{width:100%;justify-content:flex-end;}.ts-header-copy{max-width:none;}.ts-editor{padding-top:max(14px,env(safe-area-inset-top));}.ts-template-option{grid-template-columns:52px minmax(0,1fr) 18px;}}

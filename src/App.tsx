@@ -5,6 +5,7 @@ import DestinationScene3D, { getDestinationScene } from "./DestinationScene3D";
 import TravelScrapbook, { type ScrapbookPhoto } from "./components/travel-scrapbook/TravelScrapbook";
 import {
   countryCoverPhotos,
+  demoMemoryPhotos,
   placeCoverPhotos,
   fileToDataUrl,
   makeId,
@@ -1597,14 +1598,23 @@ export default function App() {
   const activeTrip = data.trips.find(trip => trip.id === activeTripId) || data.trips[0];
   const journalTrip = data.trips.find(trip => trip.id === journalId);
   const activeCollection = data.collections.find(collection => collection.id === activeCollectionId);
-  const storyPhotos: ScrapbookPhoto[] = useMemo(() => activeTrip
-    ? activeTrip.memories.filter(memory => Boolean(memory.media) && memory.mediaType !== "video").map((memory, index) => ({
-      id: memory.id,
-      src: memory.media!,
-      alt: memory.caption || memory.location || "Travel memory",
+  const storyPhotos: ScrapbookPhoto[] = useMemo(() => {
+    if (!activeTrip) return [];
+    const photos = activeTrip.memories.filter(memory => Boolean(memory.media) && memory.mediaType !== "video").map((memory, index) => ({
+      id: memory.id, src: memory.media!, alt: memory.caption || memory.location || "Travel memory",
       label: memory.caption || memory.location || ("Trip photo " + (index + 1)),
-    }))
-    : [], [activeTrip]);
+    }));
+    // Only supplement the built-in Tokyo example; never add sample images to real trips.
+    if (activeTrip.id === "tokyo" && activeTrip.memories.some(m => m.id === "tokyo-1")) {
+      const examples = [
+        { id: "tokyo-story-demo-4", src: demoMemoryPhotos.harajuku, alt: "Harajuku street detail", label: "Demo · Harajuku detail" },
+        { id: "tokyo-story-demo-5", src: demoMemoryPhotos.shibuyaCrossing, alt: "Shibuya crossing detail", label: "Demo · Crossing detail" },
+        { id: "tokyo-story-demo-6", src: demoMemoryPhotos.shibuya, alt: "Tokyo neon detail", label: "Demo · Neon detail" },
+      ];
+      photos.push(...examples);
+    }
+    return photos;
+  }, [activeTrip]);
   const storyDate = activeTrip?.startDate
     ? new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(new Date(activeTrip.startDate + "T00:00:00")).toUpperCase()
     : "TRAVEL DIARY";
