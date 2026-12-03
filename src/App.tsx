@@ -510,7 +510,7 @@ function Explore({ data, openScrapbook, onAddToWishlist, embedded = false }: { d
     <div className="atlas-shortcuts">
       <span>Explore featured miniatures</span>
       <div>
-        {Array.from(new Set(["France", "Japan", "China", ...visitedFeatures.map(featureName)])).slice(0, 9).map(name => {
+        {Array.from(new Set(["France", "Japan", ...visitedFeatures.map(featureName)])).slice(0, 9).map(name => {
           const feature = features.find(item => featureName(item) === name);
           if (!feature) return null;
           const memory = countryMemoryFor(name, data, feature);
@@ -789,7 +789,7 @@ function Profile({ data, open, renameCollection, openPlaces, openCollection }: {
   const exploredPlaces = getExploredPlaceGroups(data);
   const placeCount = exploredPlaces.reduce((total, group) => total + group.places.length, 0);
   const photoCount = data.trips.reduce((total, trip) => total
-    + (trip.cover ? 1 : 0)
+    + trip.memories.length
     + trip.memories.filter(memory => Boolean(memory.media) && memory.mediaType !== "video").length, 0);
   const availableMemoryIds = new Set(data.trips.flatMap(trip => trip.memories.map(memory => memory.id)));
 
