@@ -14,7 +14,7 @@ import {
   useAppData,
 } from "./store";
 
-type Tab = "home" | "trips" | "explore" | "passport" | "profile";
+type Tab = "home" | "trips" | "world" | "profile";
 type Modal = null | "create" | "trip" | "memory" | "place" | "collection" | "profile" | "story" | "scrapbookMode" | "magic" | "diy";
 
 const Icon = ({ name, size = 20 }: { name: string; size?: number }) => {
@@ -54,8 +54,7 @@ const Photo = ({ quadrant = 0, className = "", src }: { quadrant?: number; class
 const navItems: { id: Tab; label: string; icon: string }[] = [
   { id: "home", label: "Home", icon: "home" },
   { id: "trips", label: "My Trips", icon: "trips" },
-  { id: "explore", label: "Explore", icon: "globe" },
-  { id: "passport", label: "Passport", icon: "passport" },
+  { id: "world", label: "My World", icon: "globe" },
   { id: "profile", label: "Profile", icon: "user" },
 ];
 
@@ -66,63 +65,55 @@ function AppHeader({ title, eyebrow, action }: { title: string; eyebrow?: string
   </header>;
 }
 
-function Home({ data, open, setTab, openJournal, openScrapbook }: { data: AppData; open: (m: Modal) => void; setTab: (t: Tab) => void; openJournal: (id: string) => void; openScrapbook: () => void }) {
+function Home({ data, open, setTab, openJournal, openScrapbook }: { data: AppData; open: (m: Modal) => void; setTab: (t: Tab) => void; openJournal: (id: string) => void; openScrapbook: (tripId: string) => void }) {
   const recent = data.trips.filter(trip => trip.status === "Past").slice(0, 2);
-  const upcoming = data.trips.find(trip => trip.status === "Upcoming");
+  const upcoming = data.trips.filter(trip => trip.status === "Upcoming").sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
+  const featured = data.trips.find(trip => trip.scrapbook) || data.trips.find(trip => trip.memories.length > 0) || data.trips[0];
   return <div className="screen home-screen">
     <div className="home-top">
-      <div><p className="eyebrow">{new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" }).format(new Date())}</p><h1>Hello, {data.profile.name.split(" ")[0]}!</h1><p className="sub">Where have you been lately?</p></div>
-      <button className="avatar" onClick={() => setTab("profile")} aria-label="Open profile">AM</button>
-    </div>
-
-    <button className="hero-card" onClick={openScrapbook}>
-      <Photo quadrant={0} className="hero-photo" />
-      <div className="hero-shade" />
-      <span className="tape">TOKYO · 2025</span>
-      <div className="hero-copy"><p>Featured scrapbook</p><h2>Little moments<br/>in Tokyo</h2><span>18 memories · Open journal <Icon name="arrow" size={16}/></span></div>
-      <div className="postmark">東京<br/><b>12.04</b></div>
-    </button>
-
-    <div className="progress-card">
-      <div className="progress-number"><strong>{new Set(data.trips.map(trip => trip.country)).size + 3}</strong><span>countries<br/>visited</span></div>
-      <div className="progress-detail"><div><span>Your world</span><b>3% explored</b></div><div className="bar"><i /></div></div>
-      <button onClick={() => setTab("explore")} aria-label="Explore globe"><Icon name="arrow" /></button>
-    </div>
-
-    <section>
-      <div className="section-title"><div><p className="eyebrow coral">WANDER AGAIN</p><h2>Recent trips</h2></div><button onClick={() => setTab("trips")}>View all</button></div>
-      <div className="trip-row">
-        {recent.map(trip => <button className="mini-trip" key={trip.id} onClick={() => openJournal(trip.id)}><Photo quadrant={trip.quadrant} src={trip.cover}/><span className="trip-label"><b>{trip.name}</b><small>{trip.country} · {trip.memories.length} memories</small></span></button>)}
+      <div>
+        <p className="eyebrow">{new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" }).format(new Date())}</p>
+        <h1>Hello, {data.profile.name.split(" ")[0]}!</h1>
+        <p className="sub">Where shall we go next?</p>
       </div>
-    </section>
-
+      <button className="round-button create-trigger" onClick={() => open("create")} aria-label="Create something new"><Icon name="plus" size={23}/></button>
+    </div>
+    <div className="quick-actions" aria-label="Quick actions">
+      <button className="quick-action-trip" onClick={() => open("trip")}><span><Icon name="trips" size={21}/></span><div><b>Start a new trip</b><small>Plan your next adventure</small></div></button>
+      <button className="quick-action-memory" onClick={() => open("memory")}><span><Icon name="camera" size={21}/></span><div><b>Add a memory</b><small>Save a special moment</small></div></button>
+    </div>
     {upcoming && <section>
       <div className="section-title"><div><p className="eyebrow coral">COMING UP</p><h2>Next adventure</h2></div></div>
-      <button className="upcoming-strip" onClick={() => openJournal(upcoming.id)}><span className="calendar-sticker"><b>{new Date(`${upcoming.startDate}T00:00:00`).getDate()}</b>{new Date(`${upcoming.startDate}T00:00:00`).toLocaleString("en", { month: "short" })}</span><div><h3>{upcoming.name}</h3><p>{upcoming.destination}, {upcoming.country} · {upcoming.companions || "Solo trip"}</p></div><Icon name="arrow"/></button>
-    </section>}
-
-    <section>
-      <div className="section-title"><div><p className="eyebrow coral">FROM THE ARCHIVE</p><h2>A memory for you</h2></div></div>
-      <button className="memory-strip" onClick={openScrapbook}>
-        <Photo quadrant={3}/>
-        <div><span>2 years ago today</span><h3>Blue skies in Santorini</h3><p>“We stayed until the sun slipped into the Aegean…”</p></div>
-        <Icon name="arrow"/>
+      <button className="upcoming-strip" onClick={() => openJournal(upcoming.id)}>
+        <span className="calendar-sticker"><b>{new Date(upcoming.startDate + "T00:00:00").getDate()}</b>{new Date(upcoming.startDate + "T00:00:00").toLocaleString("en", { month: "short" })}</span>
+        <div><h3>{upcoming.name}</h3><p>{upcoming.destination}, {upcoming.country} · {upcoming.companions || "Solo trip"}</p></div><Icon name="arrow"/>
       </button>
-    </section>
-    <div className="quick-actions">
-      <button onClick={() => open("trip")}><span><Icon name="trips"/></span><div><b>Start a new trip</b><small>Plan your next story</small></div></button>
-      <button onClick={() => open("memory")}><span><Icon name="camera"/></span><div><b>Add a memory</b><small>Save this moment</small></div></button>
-    </div>
+    </section>}
+    {recent.length > 0 && <section>
+      <div className="section-title"><div><p className="eyebrow coral">WANDER AGAIN</p><h2>Recent trips</h2></div><button onClick={() => setTab("trips")}>View all</button></div>
+      <div className="trip-row">
+        {recent.map(trip => <button className="mini-trip" key={trip.id} onClick={() => openJournal(trip.id)}><Photo quadrant={trip.quadrant} src={trip.cover}/><span className="trip-label"><b>{trip.name}</b><small>{trip.destination}, {trip.country} · {trip.memories.length} memories</small></span></button>)}
+      </div>
+    </section>}
+    {featured && <section className="featured-section">
+      <div className="section-title"><div><p className="eyebrow coral">FROM YOUR JOURNAL</p><h2>Featured scrapbook</h2></div></div>
+      <button className="hero-card featured-hero" onClick={() => openScrapbook(featured.id)}>
+        <Photo quadrant={featured.quadrant} className="hero-photo" src={featured.cover}/>
+        <div className="hero-shade"/>
+        <span className="tape">{featured.country.toUpperCase()} · {new Date(featured.startDate + "T00:00:00").getFullYear()}</span>
+        <div className="hero-copy"><p>{featured.scrapbook ? "A scrapbook you created" : "A story from your travels"}</p><h2>{featured.scrapbook?.title || ("Little moments in " + featured.destination)}</h2><span>{featured.memories.length} memories · Open scrapbook <Icon name="arrow" size={16}/></span></div>
+        <div className="postmark">{featured.country.slice(0, 2).toUpperCase()}<br/><b>{new Date(featured.startDate + "T00:00:00").getFullYear()}</b></div>
+      </button>
+    </section>}
   </div>;
 }
-
 function Trips({ trips, open, openJournal }: { trips: Trip[]; open: (m: Modal) => void; openJournal: (id: string) => void }) {
   const [filter, setFilter] = useState("All");
   const [query, setQuery] = useState("");
   const visible = trips.filter(trip => (filter === "All" || trip.status === filter) && `${trip.name} ${trip.destination} ${trip.country}`.toLowerCase().includes(query.toLowerCase()));
   const ongoing = trips.find(trip => trip.status === "Ongoing");
   return <div className="screen">
-    <AppHeader title="My trips" eyebrow={`${trips.length + 7} STORIES & COUNTING`} action={<button className="round-button" onClick={() => open("trip")}><Icon name="plus"/></button>}/>
+    <AppHeader title="My trips" eyebrow={`${trips.length + 7} STORIES & COUNTING`} action={<button className="round-button create-trigger" onClick={() => open("create")} aria-label="Create something new"><Icon name="plus"/></button>}/>
     <div className="search"><Icon name="search"/><input aria-label="Search trips" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search your adventures"/>{query && <button onClick={() => setQuery("")}>Clear</button>}</div>
     <div className="pills">{["All","Ongoing","Upcoming","Past"].map(x => <button key={x} className={filter === x ? "active" : ""} onClick={() => setFilter(x)}>{x}</button>)}</div>
     {ongoing && (filter === "All" || filter === "Ongoing") && !query && <section className="ongoing">
@@ -277,7 +268,7 @@ function DestinationDiorama({ feature, memory, onBack, openScrapbook }: { featur
   </div>;
 }
 
-function Explore({ data, openScrapbook }: { data: AppData; openScrapbook: () => void }) {
+function Explore({ data, openScrapbook, embedded = false }: { data: AppData; openScrapbook: () => void; embedded?: boolean }) {
   const globeElement = useRef<HTMLDivElement>(null);
   const globeInstance = useRef<GlobeInstance | null>(null);
   const dataRef = useRef(data);
@@ -456,7 +447,7 @@ function Explore({ data, openScrapbook }: { data: AppData; openScrapbook: () => 
   const selectedMemory = selected ? countryMemoryFor(featureName(selected), data, selected) : undefined;
 
   if (selected) {
-    return <div className="screen explore-screen">
+    return <div className={embedded ? "screen explore-screen world-embedded" : "screen explore-screen"}>
       <DestinationDiorama
         feature={selected}
         memory={selectedMemory}
@@ -466,12 +457,12 @@ function Explore({ data, openScrapbook }: { data: AppData; openScrapbook: () => 
     </div>;
   }
 
-  return <div className="screen explore-screen">
-    <AppHeader
+  return <div className={embedded ? "screen explore-screen world-embedded" : "screen explore-screen"}>
+    {!embedded && <AppHeader
       title="Your world"
       eyebrow="EXPLORE YOUR STORY"
       action={<button className="round-button" onClick={resetGlobe} aria-label="Reset globe view" title="Reset globe view"><Icon name="globe"/></button>}
-    />
+    />}
     <p className="sub explore-sub">A living atlas of everywhere you’ve been.</p>
     <div className="real-globe-stage">
       <div className="globe-stars">✦　·　✧　　·　✦</div>
@@ -479,6 +470,7 @@ function Explore({ data, openScrapbook }: { data: AppData; openScrapbook: () => 
       {loading && <div className="globe-loading"><Icon name="globe" size={30}/><span>Drawing the world…</span></div>}
       {loadError && <div className="globe-error"><p>{loadError}</p><button onClick={() => setRetry(value => value + 1)}>Try again</button></div>}
       <div className="globe-controls" aria-label="Globe controls">
+        <button onClick={resetGlobe} aria-label="Reset globe view" title="Reset view">↺</button>
         <button onClick={() => zoomGlobe(0.8)} aria-label="Zoom in">+</button>
         <button onClick={() => zoomGlobe(1.25)} aria-label="Zoom out">−</button>
         <button onClick={toggleRotation} aria-label={isRotating ? "Pause rotation" : "Resume rotation"}>{isRotating ? "Ⅱ" : "▶"}</button>
@@ -505,41 +497,181 @@ function Explore({ data, openScrapbook }: { data: AppData; openScrapbook: () => 
   </div>;
 }
 
-const stamps = [
-  ["JAPAN", "富士山", "12 APR 2025", "stamp-pink"],
-  ["FRANCE", "PARIS", "08 MAY 2024", "stamp-blue"],
-  ["ITALIA", "ROMA", "17 JUN 2023", "stamp-green"],
-  ["GREECE", "AEGEAN", "02 AUG 2023", "stamp-purple"],
-  ["PORTUGAL", "LISBOA", "14 SEP 2022", "stamp-yellow"],
-  ["INDONESIA", "BALI", "23 JAN 2022", "stamp-turquoise"],
-  ["SOUTH KOREA", "SEOUL", "08 OCT 2021", "stamp-coral"],
-];
+type PassportStamp = {
+  country: string;
+  name: string;
+  detail: string;
+  date: string;
+  style: string;
+  tripCount: number;
+};
 
-function Passport({ trips }: { trips: Trip[] }) {
+const countryStampDesigns: Record<string, { name: string; detail: string; style: string }> = {
+  japan: { name: "JAPAN", detail: "FUJI · KYOTO", style: "stamp-pink" },
+  france: { name: "FRANCE", detail: "PARIS", style: "stamp-blue" },
+  italy: { name: "ITALIA", detail: "ROMA", style: "stamp-green" },
+  indonesia: { name: "INDONESIA", detail: "BALI · JAVA", style: "stamp-turquoise" },
+  greece: { name: "GREECE", detail: "AEGEAN", style: "stamp-purple" },
+  portugal: { name: "PORTUGAL", detail: "LISBOA", style: "stamp-yellow" },
+  southkorea: { name: "SOUTH KOREA", detail: "SEOUL", style: "stamp-coral" },
+};
+
+function CountryStampArt({ country }: { country: string }) {
+  const key = normalizeCountry(country);
+  if (key === "japan") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Mount Fuji and rising sun">
+    <circle cx="72" cy="19" r="11" fill="#e8a16f"/>
+    <path d="M10 65 43 18 76 65Z" fill="#7fa4ad" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+    <path d="m32 34 11-16 12 18-10-5-7 5Z" fill="#fffdf5"/>
+    <path d="M8 65h84M19 57h62" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+    <path d="M78 47q8-8 13 0m-10 5q7-6 12 0" fill="none" stroke="#d98d9c" strokeWidth="2" strokeLinecap="round"/>
+  </svg>;
+  if (key === "france") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Eiffel Tower">
+    <path d="M50 8 30 66h40L50 8Z" fill="#d8a879" fillOpacity=".35" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round"/>
+    <path d="M42 42h16M37 54h26M46 29h8M50 8v-5M38 66l12-22 12 22M41 53l18-14M59 53 41 39" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+    <path d="M19 66h62" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
+    <circle cx="77" cy="18" r="7" fill="#f0d27d"/>
+  </svg>;
+  if (key === "italy") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Roman Colosseum">
+    <path d="M13 29Q50 4 87 29v37H13Z" fill="#d8ad7c" stroke="currentColor" strokeWidth="2.5"/>
+    <path d="M20 34v31m15-31v31m15-31v31m15-31v31m15-31v31" stroke="currentColor" strokeWidth="2"/>
+    <path d="M20 45q7-13 15 0v20m0-20q7-13 15 0v20m0-20q7-13 15 0v20m0-20q7-13 15 0v20" fill="none" stroke="currentColor" strokeWidth="2"/>
+    <path d="M8 66h84" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
+  </svg>;
+  if (key === "indonesia") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Indonesian temple and palm trees">
+    <path d="M25 62h50M31 54h38M36 46h28M41 37h18" stroke="currentColor" strokeWidth="4" strokeLinecap="round"/>
+    <path d="m29 54 21-12 21 12M35 45l15-13 15 13M41 36l9-13 9 13" fill="#d5a76f" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+    <path d="M15 65V35m0 0q-13-12-10-18 11 3 13 14 2-15 13-16 2 12-10 19" fill="none" stroke="#4e987b" strokeWidth="3" strokeLinecap="round"/>
+    <path d="M85 65V39m0 0q-12-11-9-17 10 3 12 13 2-12 11-13 1 10-11 17" fill="none" stroke="#4e987b" strokeWidth="3" strokeLinecap="round"/>
+  </svg>;
+  if (key === "greece") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Greek island house and blue dome">
+    <path d="M18 65V38h64v27Z" fill="#fffdf5" stroke="currentColor" strokeWidth="2"/>
+    <path d="M34 38a16 16 0 0 1 32 0" fill="#83b9cc" stroke="currentColor" strokeWidth="2"/>
+    <path d="M45 65V48h11v17M12 66h76" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
+    <path d="M8 20q9-8 18 0m-9 5q9-8 18 0" fill="none" stroke="#6ba9bb" strokeWidth="2" strokeLinecap="round"/>
+    <circle cx="79" cy="16" r="7" fill="#f1d17c"/>
+  </svg>;
+  if (key === "portugal") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Portuguese tiled facade">
+    <path d="M22 65V19h56v46Z" fill="#e7d7b6" stroke="currentColor" strokeWidth="2"/>
+    <path d="M31 28h10v10H31zm28 0h10v10H59zM31 47h10v10H31zm28 0h10v10H59z" fill="#83b9cc" stroke="currentColor" strokeWidth="1.5"/>
+    <path d="M45 65V44h10v21M16 65h68" stroke="currentColor" strokeWidth="2.5"/>
+  </svg>;
+  if (key === "southkorea") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Korean traditional pavilion">
+    <path d="M22 34h56l-7 8H29Z" fill="#c87f75" stroke="currentColor" strokeWidth="2"/>
+    <path d="M31 31q19-22 38 0M25 34q25-14 50 0" fill="none" stroke="currentColor" strokeWidth="2.5"/>
+    <path d="M33 42v22m34-22v22M26 65h48M43 44v20m14-20v20" stroke="currentColor" strokeWidth="2.5"/>
+    <path d="M50 8v12m-6-6h12" stroke="#d59a68" strokeWidth="2" strokeLinecap="round"/>
+  </svg>;
+  return <svg className="stamp-art" viewBox="0 0 100 76" aria-label={country + " travel emblem"}>
+    <circle cx="50" cy="38" r="26" fill="#fffdf5" fillOpacity=".45" stroke="currentColor" strokeWidth="2.5"/>
+    <path d="M24 38h52M50 12c-15 13-15 39 0 52m0-52c15 13 15 39 0 52" fill="none" stroke="currentColor" strokeWidth="2"/>
+    <path d="m76 12 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z" fill="#e4bc69" stroke="currentColor" strokeWidth="1"/>
+  </svg>;
+}
+function Passport({ trips, profile, embedded = false }: { trips: Trip[]; profile: ProfileData; embedded?: boolean }) {
   const [open, setOpen] = useState(false);
-  const [selectedStamp, setSelectedStamp] = useState<string[] | null>(null);
-  const uniqueCountries = new Set(trips.map(trip => trip.country)).size + 3;
-  return <div className="screen passport-screen">
-    <AppHeader title="Passport" eyebrow="BON VOYAGE" action={<button className="round-button"><Icon name="share"/></button>}/>
-    <button className={`passport-book ${open ? "open" : ""}`} onClick={() => setOpen(!open)}>
+  const [selectedStamp, setSelectedStamp] = useState<PassportStamp | null>(null);
+  const stampEntries = useMemo(() => {
+    const byCountry = new Map<string, Trip[]>();
+    trips.filter(trip => trip.status !== "Upcoming").forEach(trip => {
+      const key = normalizeCountry(trip.country);
+      const existing = byCountry.get(key) || [];
+      existing.push(trip);
+      byCountry.set(key, existing);
+    });
+
+    return Array.from(byCountry.entries()).map(([key, countryTrips]) => {
+      const firstTrip = [...countryTrips].sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
+      const design = countryStampDesigns[key] || {
+        name: firstTrip.country.toUpperCase(),
+        detail: "TRAVEL ENTRY",
+        style: "stamp-blue",
+      };
+      const date = new Date(firstTrip.startDate + "T00:00:00")
+        .toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+        .toUpperCase();
+      return {
+        country: firstTrip.country,
+        name: design.name,
+        detail: design.detail,
+        style: design.style,
+        date,
+        tripCount: countryTrips.length,
+      };
+    });
+  }, [trips]);
+  const totalTrips = trips.filter(trip => trip.status !== "Upcoming").length;
+  const totalMemories = trips.filter(trip => trip.status !== "Upcoming").reduce((total, trip) => total + trip.memories.length, 0);
+
+  return <div className={embedded ? "screen passport-screen world-embedded" : "screen passport-screen"}>
+    {!embedded && <AppHeader title="Passport" eyebrow="BON VOYAGE" action={<button className="round-button"><Icon name="share"/></button>}/>}
+    <button className={`passport-book ${open ? "open" : ""}`} onClick={() => setOpen(!open)} aria-label={open ? "Close passport" : "Open passport"}>
       <div className="passport-cover"><div className="passport-emblem">✦<Icon name="globe" size={42}/></div><h2>BON VOYAGE</h2><p>PASSPORT</p><small>Every journey deserves a story</small></div>
-      <div className="passport-page"><p>PROPERTY OF</p><h2>Alex Morgan</h2><span>TRAVELLER · STORYTELLER</span><div className="passport-code">BV 08 12 28</div></div>
+      <div className="passport-page"><p>PROPERTY OF</p><h2>{profile.name}</h2><span>TRAVELLER · STORYTELLER</span><div className="passport-code">BV 08 12 28</div></div>
     </button>
     <p className="tap-hint">{open ? "Tap to close passport" : "Tap to open your passport"}</p>
     <div className="passport-summary">
-      <div><strong>{uniqueCountries}</strong><span>countries</span></div><div><strong>3</strong><span>continents</span></div><div><strong>{trips.length + 7}</strong><span>trips</span></div>
+      <div><strong>{stampEntries.length}</strong><span>countries</span></div>
+      <div><strong>{totalTrips}</strong><span>trips</span></div>
+      <div><strong>{totalMemories}</strong><span>memories</span></div>
     </div>
-    <div className="section-title"><div><p className="eyebrow coral">YOUR COLLECTION</p><h2>Travel stamps</h2></div><button>Sort</button></div>
-    <div className="stamp-grid">
-      {stamps.map(([name, detail, date, style], i) => <button className={`stamp ${style}`} key={name} onClick={() => setSelectedStamp([name, detail, date, style])} style={{transform: `rotate(${i % 2 ? 3 : -3}deg)`}}><div className="stamp-inner"><span>{detail}</span><b>{i === 0 ? "♨" : i === 1 ? "♜" : i === 2 ? "⌂" : i === 3 ? "☼" : "✦"}</b><h3>{name}</h3><small>{date}</small></div></button>)}
+    <div className="section-title">
+      <div><p className="eyebrow coral">YOUR COLLECTION</p><h2>Travel stamps</h2></div>
+      <span>{stampEntries.length} collected</span>
     </div>
-    {selectedStamp && <div className="modal-layer" onClick={() => setSelectedStamp(null)}><div className="stamp-detail" onClick={event => event.stopPropagation()}><button className="close-float" onClick={() => setSelectedStamp(null)}><Icon name="close"/></button><div className={`stamp stamp-large ${selectedStamp[3]}`}><div className="stamp-inner"><span>{selectedStamp[1]}</span><b>✦</b><h3>{selectedStamp[0]}</h3><small>{selectedStamp[2]}</small></div></div><p className="eyebrow coral">PASSPORT ENTRY</p><h2>{selectedStamp[0]}</h2><p>{trips.filter(trip => trip.country.toUpperCase().includes(selectedStamp[0].split(" ")[0])).length || 1} trips recorded under this stamp. Repeat visits add stories, never duplicates.</p></div></div>}
+    {stampEntries.length > 0 ? <div className="stamp-grid">
+      {stampEntries.map((stamp, index) => <button className={`stamp ${stamp.style}`} key={stamp.country} onClick={() => setSelectedStamp(stamp)} style={{ transform: `rotate(${index % 2 ? 3 : -3}deg)` }}>
+        <div className="stamp-inner">
+          <span>{stamp.detail}</span>
+          <CountryStampArt country={stamp.country}/>
+          <h3>{stamp.name}</h3>
+          <small>{stamp.date}</small>
+        </div>
+      </button>)}
+    </div> : <div className="empty-state"><Icon name="passport" size={30}/><h3>Your first stamp is waiting</h3><p>Complete a trip and your country stamp will appear here.</p></div>}
+    {selectedStamp && <div className="modal-layer" onClick={() => setSelectedStamp(null)}>
+      <div className="stamp-detail" onClick={event => event.stopPropagation()}>
+        <button className="close-float" onClick={() => setSelectedStamp(null)}><Icon name="close"/></button>
+        <div className={`stamp stamp-large ${selectedStamp.style}`}>
+          <div className="stamp-inner">
+            <span>{selectedStamp.detail}</span>
+            <CountryStampArt country={selectedStamp.country}/>
+            <h3>{selectedStamp.name}</h3>
+            <small>{selectedStamp.date}</small>
+          </div>
+        </div>
+        <p className="eyebrow coral">PASSPORT ENTRY</p>
+        <h2>{selectedStamp.name}</h2>
+        <p>{selectedStamp.tripCount} {selectedStamp.tripCount === 1 ? "trip" : "trips"} recorded in {selectedStamp.country}. Every visit adds another story to your collection.</p>
+      </div>
+    </div>}
+  </div>;
+}
+function MyWorld({ data, open, openScrapbook }: { data: AppData; open: (m: Modal) => void; openScrapbook: () => void }) {
+  const [section, setSection] = useState<"globe" | "passport">("globe");
+
+  return <div className="screen my-world-screen">
+    <AppHeader
+      title="My World"
+      eyebrow="YOUR TRAVEL ATLAS"
+      action={<button className="round-button create-trigger" onClick={() => open("create")} aria-label="Create something new"><Icon name="plus" size={23}/></button>}
+    />
+    <div className="world-switch" role="tablist" aria-label="My World sections">
+      <button type="button" role="tab" aria-selected={section === "globe"} className={section === "globe" ? "active" : ""} onClick={() => setSection("globe")}>
+        <Icon name="globe" size={17}/> My Globe
+      </button>
+      <button type="button" role="tab" aria-selected={section === "passport"} className={section === "passport" ? "active" : ""} onClick={() => setSection("passport")}>
+        <Icon name="passport" size={17}/> My Passport
+      </button>
+    </div>
+    {section === "globe"
+      ? <Explore data={data} openScrapbook={openScrapbook} embedded/>
+      : <Passport trips={data.trips} profile={data.profile} embedded/>}
   </div>;
 }
 
 function Profile({ data, open, renameCollection }: { data: AppData; open: (m: Modal) => void; renameCollection: (id: string, name: string) => void }) {
   return <div className="screen profile-screen">
-    <AppHeader title="Profile" eyebrow="YOUR TRAVEL IDENTITY" action={<button className="round-button" onClick={() => open("profile")}><Icon name="edit"/></button>}/>
+    <AppHeader title="Profile" eyebrow="YOUR TRAVEL IDENTITY" action={<button className="round-button create-trigger" onClick={() => open("create")} aria-label="Create something new"><Icon name="plus" size={23}/></button>}/>
     <div className="profile-card">
       <div className="profile-avatar">AM<span>✦</span></div>
       <h2>{data.profile.name}</h2><p>{data.profile.username} · {data.profile.home}</p><em>“{data.profile.bio}”</em>
@@ -988,6 +1120,16 @@ export default function App() {
   const [journalId, setJournalId] = useState<string | null>(null);
   const [stampAward, setStampAward] = useState<string | null>(null);
   const open = (m: Modal) => setModal(m);
+  const openTripScrapbook = (tripId?: string) => {
+    const trip = data.trips.find(item => item.id === tripId)
+      || data.trips.find(item => item.scrapbook)
+      || data.trips.find(item => item.memories.length > 0)
+      || data.trips[0];
+    if (!trip) return;
+    setActiveTripId(trip.id);
+    setJournalId(null);
+    setScrapbook(true);
+  };
   const activeTrip = data.trips.find(trip => trip.id === activeTripId) || data.trips[0];
   const journalTrip = data.trips.find(trip => trip.id === journalId);
   const openJournal = (id: string) => { setActiveTripId(id); setJournalId(id); };
@@ -999,7 +1141,9 @@ export default function App() {
     setScrapbook(true);
   };
   const addTrip = (trip: Trip) => {
-    const newCountry = !data.trips.some(item => item.country.toLowerCase() === trip.country.toLowerCase());
+    const newCountry = trip.status !== "Upcoming" && !data.trips.some(
+      item => item.status !== "Upcoming" && normalizeCountry(item.country) === normalizeCountry(trip.country),
+    );
     setData(current => ({ ...current, trips: [trip, ...current.trips] }));
     setActiveTripId(trip.id);
     if (newCountry) {
@@ -1012,14 +1156,16 @@ export default function App() {
     <div className="phone">
       {!scrapbook && !journalTrip && !modal?.match(/^(magic|diy)$/) && <>
         <div className="content">
-          {tab === "home" && <Home data={data} open={open} setTab={setTab} openJournal={openJournal} openScrapbook={() => { setActiveTripId("tokyo"); setScrapbook(true); }}/>}
+          {tab === "home" && <Home data={data} open={open} setTab={setTab} openJournal={openJournal} openScrapbook={openTripScrapbook}/>}
           {tab === "trips" && <Trips trips={data.trips} open={open} openJournal={openJournal}/>}
-          {tab === "explore" && <Explore data={data} openScrapbook={() => { setActiveTripId("tokyo"); setScrapbook(true); }}/>}
-          {tab === "passport" && <Passport trips={data.trips}/>}
+          {tab === "world" && <MyWorld data={data} open={open} openScrapbook={() => openTripScrapbook()}/>}
           {tab === "profile" && <Profile data={data} open={open} renameCollection={(id, name) => setData(current => ({ ...current, collections: current.collections.map(collection => collection.id === id ? { ...collection, name } : collection) }))}/>}
         </div>
-        <nav className="bottom-nav">
-          {navItems.map((item, i) => i === 2 ? <div className="nav-center" key={item.id}><button className="add-button" onClick={() => open("create")} aria-label="Create new"><Icon name="plus" size={26}/></button><button className={tab === item.id ? "active nav-hidden-label" : "nav-hidden-label"} onClick={() => setTab(item.id)}><Icon name={item.icon}/><span>{item.label}</span></button></div> : <button key={item.id} className={tab === item.id ? "active" : ""} onClick={() => setTab(item.id)}><Icon name={item.icon}/><span>{item.label}</span></button>)}
+        <nav className="bottom-nav" aria-label="Main navigation">
+          {navItems.map(item => <button key={item.id} className={tab === item.id ? "active" : ""} onClick={() => setTab(item.id)} aria-current={tab === item.id ? "page" : undefined}>
+            <Icon name={item.icon}/>
+            <span>{item.label}</span>
+          </button>)}
         </nav>
       </>}
       {journalTrip && <Journal trip={journalTrip} onBack={() => setJournalId(null)} onUpdate={updateTrip} onDelete={() => { setData(current => ({ ...current, trips: current.trips.filter(trip => trip.id !== journalTrip.id) })); setJournalId(null); }} addMemory={() => { setActiveTripId(journalTrip.id); setModal("memory"); }} createScrapbook={() => { setActiveTripId(journalTrip.id); if (journalTrip.scrapbook) { setScrapbook(true); setJournalId(null); } else setModal("scrapbookMode"); }}/>}
