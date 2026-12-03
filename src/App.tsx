@@ -1577,7 +1577,7 @@ function ActionModal({ modal, close, setModal, data, activeTripId, chooseCreatio
       <label>Status<select name="status"><option>Upcoming</option><option>Ongoing</option><option>Past</option></select></label>
     </>}
     {modal === "memory" && <>
-      <label className="upload-box">{media.data ? media.type === "video" ? <video src={media.data} controls/> : <img src={media.data} alt="Upload preview"/> : <><Icon name="camera" size={28}/><b>Add a photo or short video</b><span>Videos must be under 2 MB for local storage</span></>}<input type="file" accept="image/*,video/*" onChange={event => upload(event.target.files?.[0])}/></label>
+      <label className="upload-box">{media.data ? media.type === "video" ? <video src={media.data} controls/> : <img src={media.data} alt="Upload preview"/> : <><Icon name="camera" size={28}/><b>Add a photo or short video</b><span>Tap to browse your gallery</span><small>Videos up to 2 MB</small></>}<input type="file" accept="image/*,video/*" onChange={event => upload(event.target.files?.[0])}/></label>
       {media.error && <p className="form-error">{media.error}</p>}
       <label>Trip<select name="tripId" defaultValue={activeTripId || data.trips[0]?.id}>{data.trips.map(trip => <option value={trip.id} key={trip.id}>{trip.name}</option>)}</select></label>
       <label>Caption<input name="caption" required placeholder="A perfect evening..."/></label>
