@@ -9,7 +9,7 @@ type LandmarkKind =
   | "arch" | "monument" | "saltflat" | "canyon" | "crater" | "reef" | "hills" | "fjord"
   | "parliament" | "cathedral" | "island" | "wetland" | "rock" | "bay" | "safari" | "canal"
   | "mangrove" | "glacier" | "baobab" | "cave" | "ziggurat" | "kasbah" | "saltlake"
-  | "palace" | "garden" | "yurt" | "oldtown" | "wall" | "colosseum" | "river";
+  | "palace" | "garden" | "yurt" | "oldtown" | "wall" | "colosseum" | "river" | "bamboo" | "terraces";
 
 type SceneSpec = { kind: LandmarkKind; terrain: Terrain; names: [string, string, string] };
 export type DestinationLandmark = { name: string; region: string; description: string };
@@ -681,6 +681,8 @@ function buildLandmark(parent: THREE.Group, kind: LandmarkKind, palette: typeof 
     case "safari": buildSafari(parent, palette); break;
     case "canal": buildCanal(parent, palette); break;
     case "river": buildRiver(parent, palette); break;
+    case "bamboo": buildBamboo(parent, palette); break;
+    case "terraces": buildTerraces(parent, palette); break;
     case "mangrove": buildMangrove(parent, palette); break;
     case "glacier": buildGlacier(parent, palette); break;
     case "baobab": buildBaobab(parent, palette); break;
@@ -780,6 +782,54 @@ function addLandscape(world: THREE.Group, terrain: Terrain, palette: typeof pale
   }
 }
 
+function inferLandmarkKind(name: string, terrain: Terrain): LandmarkKind {
+  const value = name.toLowerCase();
+  if (/eiffel/.test(value)) return "eiffel";
+  if (/colosseum|amphitheatre/.test(value)) return "colosseum";
+  if (/mont saint-michel|castle|citadel|fortress|fort\\b|dzong|abbey/.test(value)) return "castle";
+  if (/pyramid/.test(value)) return "pyramid";
+  if (/opera house/.test(value)) return "opera";
+  if (/statue|moai|mermaid|redeemer|monument/.test(value)) return "statue";
+  if (/pagoda|shwedagon|bagan/.test(value)) return "pagoda";
+  if (/mosque/.test(value)) return "mosque";
+  if (/cathedral|church|basilica/.test(value)) return "church";
+  if (/temple|monastery|acropolis|angkor|\\bwat\\b|persepolis/.test(value)) return "temple";
+  if (/windmill/.test(value)) return "windmill";
+  if (/waterfall|falls\\b/.test(value)) return "waterfall";
+  if (/fjord|milford sound|geirangerfjord/.test(value)) return "fjord";
+  if (/glacier|iceberg|icefjord|penguin colony/.test(value)) return "glacier";
+  if (/bridge/.test(value)) return "bridge";
+  if (/canal/.test(value)) return "canal";
+  if (/river|delta|backwaters/.test(value)) return "river";
+  if (/lake|lagoon|backwaters/.test(value)) return "lake";
+  if (/reef/.test(value)) return "reef";
+  if (/beach|coast|island|archipelago|ocean|sea coast|shore|bay/.test(value)) return "beach";
+  if (/great wall|wall\\b|walls\\b/.test(value)) return "wall";
+  if (/mount|peak|mountain|alps|highlands|matterhorn|everest|k2/.test(value)) return "mountain";
+  if (/volcano|crater/.test(value)) return "volcano";
+  if (/bamboo/.test(value)) return "bamboo";
+  if (/rice terrace|terrace|terraced|fields/.test(value)) return "terraces";
+  if (/forest|grove|rainforest|woodland|national park|reserve/.test(value)) return "forest";
+  if (/dune|desert|sahara|steppe|oasis/.test(value)) return "canyon";
+  if (/cave|grotto|cellar/.test(value)) return "cave";
+  if (/dam/.test(value)) return "dam";
+  if (/old town|old city|town|village|square|city|district|nyhavn|chefchaouen|paramaribo|hobbiton/.test(value)) return "village";
+  if (/rock|canyon|gorge|plateau|monolith|uluru|elephant rock/.test(value)) return "rock";
+  if (/safari|serengeti|savannah|savanna/.test(value)) return "safari";
+  if (/windcatcher|skyline|tower/.test(value)) return "tower";
+  if (/baobab|dragon tree/.test(value)) return "baobab";
+  if (/wetland|sudd/.test(value)) return "wetland";
+  if (/arch|gate/.test(value)) return "arch";
+  if (/garden|fields|park/.test(value)) return "garden";
+  if (terrain === "tropical" || terrain === "island") return "beach";
+  if (terrain === "desert") return "canyon";
+  if (terrain === "alpine" || terrain === "highlands" || terrain === "arctic") return "mountain";
+  if (terrain === "rainforest" || terrain === "forest") return "forest";
+  if (terrain === "river" || terrain === "lake") return "lake";
+  if (terrain === "coast") return "harbor";
+  return "village";
+}
+
 export function getDestinationScene(country: string): DestinationSceneDefinition {
   const normalized = country.trim();
   const spec = countryScenes[normalized] || S("monument", "urban", normalized + " Heritage Landmark", "Local Landscape", "Cultural District");
@@ -858,6 +908,18 @@ export default function DestinationScene3D({ country, onSelect }: Props) {
     hero.scale.setScalar(sceneSpec.kind === "mountain" || sceneSpec.kind === "glacier" || sceneSpec.kind === "fjord" ? 0.92 : 0.86);
     world.add(hero);
     buildLandmark(hero, sceneSpec.kind, palette);
+
+    const supportingLandmarks = [
+      { name: sceneSpec.names[1], x: -2.08, z: 0.35, scale: 0.38 },
+      { name: sceneSpec.names[2], x: 2.08, z: 0.32, scale: 0.35 },
+    ];
+    supportingLandmarks.forEach(item => {
+      const support = new THREE.Group();
+      support.position.set(item.x, 0.1, item.z);
+      support.scale.setScalar(item.scale);
+      world.add(support);
+      buildLandmark(support, inferLandmarkKind(item.name, sceneSpec.terrain), palette);
+    });
 
     let dragging = false;
     let lastX = 0;
