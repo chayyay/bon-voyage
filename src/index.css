@@ -1405,3 +1405,8 @@ h2 { font-size: 23px; }
 
 /* Round all four corners of the single-page scrapbook sheet. */
 .scrapbook .single-page-paper { border-radius: 22px; }
+
+/* Compact My World tabs, especially on narrow mobile screens. */
+.my-world-screen .world-switch button { font-size: 12px; min-height: 46px; gap: 4px; padding: 5px 2px; white-space: nowrap; }
+.my-world-screen .world-switch button svg { width: 15px; height: 15px; flex-shrink: 0; }
+@media(max-width:360px){.my-world-screen .world-switch button{font-size:11px;gap:3px;}}

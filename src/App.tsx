@@ -20,7 +20,7 @@ import {
 } from "./store";
 
 type Tab = "home" | "trips" | "world" | "profile";
-type Modal = null | "create" | "trip" | "memory" | "place" | "collection" | "profile" | "story" | "scrapbookMode" | "magic" | "diy" | "storyTemplates";
+type Modal = null | "create" | "trip" | "memory" | "place" | "collection" | "profile" | "story" | "scrapbookMode" | "magic" | "diy" | "storyTemplates" | "pickStoryTrip" | "pickScrapbookTrip";
 
 const Icon = ({ name, size = 20 }: { name: string; size?: number }) => {
   const paths: Record<string, React.ReactNode> = {
@@ -1507,12 +1507,13 @@ function ModalSheet({ modal, close }: { modal: Exclude<Modal, null>; close: () =
   </div></div>;
 }
 
-function ActionModal({ modal, close, setModal, data, activeTripId, addTrip, addMemory, addCollection, addPlace, updateProfile }: {
+function ActionModal({ modal, close, setModal, data, activeTripId, chooseCreationTrip, addTrip, addMemory, addCollection, addPlace, updateProfile }: {
   modal: Exclude<Modal, null>;
   close: () => void;
   setModal: (modal: Modal) => void;
   data: AppData;
   activeTripId: string | null;
+  chooseCreationTrip: (id: string, kind: "story" | "scrapbook") => void;
   addTrip: (trip: Trip) => void;
   addMemory: (tripId: string, memory: Memory) => void;
   addCollection: (collection: Collection) => void;
@@ -1532,9 +1533,15 @@ function ActionModal({ modal, close, setModal, data, activeTripId, addTrip, addM
     {[
       ["trips","Start a new trip","Create a journal for your next adventure.","trip","blush"],
       ["camera","Add a memory","Save a photo, note or special moment.","memory","lavender"],
-      ["pin","Add a place","Pin somewhere you never want to forget.","place","sage"],
+      ["camera","Create Instagram Story","Turn your trip photos into a shareable story.","pickStoryTrip","sage"],
+      ["spark","Make a scrapbook","Arrange your favorite travel memories.","pickScrapbookTrip","blush"],
       ["folder","Create a collection","Gather your favorite memories.","collection","blue"],
     ].map(([icon,title,sub,target,color]) => <button className={`create-option ${color}`} key={title} onClick={() => setModal(target as Modal)}><span><Icon name={icon}/></span><div><b>{title}</b><small>{sub}</small></div><Icon name="arrow"/></button>)}
+  </div></div>;
+  if (modal === "pickStoryTrip" || modal === "pickScrapbookTrip") return <div className="modal-layer" onClick={close}><div className="bottom-sheet" onClick={event => event.stopPropagation()}>
+    <div className="handle"/><div className="sheet-title"><div><p className="eyebrow coral">{modal === "pickStoryTrip" ? "INSTAGRAM STORY" : "SCRAPBOOK"}</p><h2>Choose a trip</h2></div><button type="button" onClick={close}><Icon name="close"/></button></div>
+    {data.trips.map(trip => <button type="button" className="create-option sage" key={trip.id} onClick={() => chooseCreationTrip(trip.id, modal === "pickStoryTrip" ? "story" : "scrapbook")}><span><Icon name="trips"/></span><div><b>{trip.name}</b><small>{trip.country} · {trip.memories.length} memories</small></div><Icon name="arrow"/></button>)}
+    {!data.trips.length && <><p>Start a trip first to create your travel story.</p><button className="primary-button" onClick={() => setModal("trip")}>Start a new trip</button></>}
   </div></div>;
   if (modal === "scrapbookMode") return <div className="modal-layer"><div className="bottom-sheet"><div className="handle"/><div className="sheet-title"><div><p className="eyebrow coral">CREATE A SCRAPBOOK</p><h2>Choose your canvas</h2></div><button onClick={close}><Icon name="close"/></button></div>
     <button className="mode-card magic-mode" onClick={() => setModal("magic")}><span><Icon name="spark" size={27}/></span><div><h3>Magic scrapbook</h3><p>Use a local template assistant to arrange selected memories and suggest editable text.</p><small>No external AI connected</small></div><Icon name="arrow"/></button>
@@ -1702,7 +1709,7 @@ export default function App() {
       {modal === "magic" && activeTrip && <MagicBuilder trip={activeTrip} close={() => setModal("scrapbookMode")} save={saveScrapbook}/>}
       {modal === "diy" && activeTrip && <DiyBuilder trip={activeTrip} close={() => setModal("scrapbookMode")} save={saveScrapbook}/>}
       {modal === "storyTemplates" && activeTrip && <div className="full-screen builder-screen ts-story-screen"><TravelScrapbook photos={storyPhotos} title={activeTrip.instagramStory?.title || (activeTrip.destination + " photo dump")} location={[activeTrip.destination, activeTrip.country].filter(Boolean).join(", ")} date={storyDate} saved={activeTrip.instagramStory} onClose={() => { setModal(null); setJournalId(activeTrip.id); }} onSave={saveInstagramStory}/></div>}
-      {modal && !["magic", "diy", "storyTemplates"].includes(modal) && <ActionModal modal={modal} close={() => setModal(null)} setModal={setModal} data={data} activeTripId={activeTripId} addTrip={addTrip} addMemory={addMemory} addCollection={collection => setData(current => ({ ...current, collections: [...current.collections, { ...collection, memoryIds: [] }] }))} addPlace={place => setData(current => ({ ...current, places: [...current.places, place] }))} updateProfile={profile => setData(current => ({ ...current, profile }))}/>}
+      {modal && !["magic", "diy", "storyTemplates"].includes(modal) && <ActionModal modal={modal} close={() => setModal(null)} setModal={setModal} data={data} activeTripId={activeTripId} chooseCreationTrip={(id, kind) => { setActiveTripId(id); setJournalId(null); setScrapbook(false); setShowAllPlaces(false); setActiveCollectionId(null); setModal(kind === "story" ? "storyTemplates" : "scrapbookMode"); }} addTrip={addTrip} addMemory={addMemory} addCollection={collection => setData(current => ({ ...current, collections: [...current.collections, { ...collection, memoryIds: [] }] }))} addPlace={place => setData(current => ({ ...current, places: [...current.places, place] }))} updateProfile={profile => setData(current => ({ ...current, profile }))}/>}
       {stampAward && <div className="stamp-award"><div className="award-stamp"><span>NEW ENTRY</span><b>✦</b><h3>{stampAward}</h3></div><div><p>Passport stamp awarded!</p><span>Your first {stampAward} trip has a new stamp.</span></div></div>}
     </div>
   </main>;
