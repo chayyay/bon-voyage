@@ -22,12 +22,12 @@ const TEMPLATE_SLOTS: Record<ScrapbookTemplate, PhotoSlot[]> = {
     { id: "film-3", label: "Film photo 3" },
   ],
   "torn-paper": [
-    { id: "torn-1", label: "Top-left photo" },
-    { id: "torn-2", label: "Top-right photo" },
-    { id: "torn-3", label: "Middle-left photo" },
-    { id: "torn-4", label: "Middle-right photo" },
-    { id: "torn-5", label: "Bottom-left photo" },
-    { id: "torn-6", label: "Bottom-right photo" },
+    { id: "torn-1", label: "Top-left snapshot" },
+    { id: "torn-2", label: "Top-right snapshot" },
+    { id: "torn-3", label: "Left-side snapshot" },
+    { id: "torn-4", label: "Right-side snapshot" },
+    { id: "torn-5", label: "Bottom snapshot" },
+    { id: "camera-screen", label: "Camera screen photo" },
   ],
   "picnic-postcard": [
     { id: "picnic-hero", label: "Main photo" },
@@ -297,12 +297,26 @@ export default function TravelScrapbook({
 
               {template === "torn-paper" && (
                 <>
-                  {renderPhoto("torn-1", 0, "Top-left photo", "ts-torn-photo ts-torn-photo--1")}
-                  {renderPhoto("torn-2", 1, "Top-right photo", "ts-torn-photo ts-torn-photo--2")}
-                  {renderPhoto("torn-3", 2, "Middle-left photo", "ts-torn-photo ts-torn-photo--3")}
-                  {renderPhoto("torn-4", 3, "Middle-right photo", "ts-torn-photo ts-torn-photo--4")}
-                  {renderPhoto("torn-5", 4, "Bottom-left photo", "ts-torn-photo ts-torn-photo--5")}
-                  {renderPhoto("torn-6", 5, "Bottom-right photo", "ts-torn-photo ts-torn-photo--6")}
+                  {renderPhoto("torn-1", 0, "Top-left snapshot", "ts-torn-photo ts-torn-photo--1")}
+                  {renderPhoto("torn-2", 1, "Top-right snapshot", "ts-torn-photo ts-torn-photo--2")}
+                  {renderPhoto("torn-3", 2, "Left-side snapshot", "ts-torn-photo ts-torn-photo--3")}
+                  {renderPhoto("torn-4", 3, "Right-side snapshot", "ts-torn-photo ts-torn-photo--4")}
+                  {renderPhoto("torn-5", 4, "Bottom snapshot", "ts-torn-photo ts-torn-photo--5")}
+                  <div className="ts-torn-camera" aria-label="Vintage digital camera collage">
+                    <div className="ts-camera-topline">
+                      <span>10.1 MEGA PIXELS</span>
+                      <i aria-hidden="true" />
+                      <b aria-hidden="true">●</b>
+                    </div>
+                    <div className="ts-camera-screen">
+                      {renderPhoto("camera-screen", 5, "Camera screen photo", "ts-camera-screen-photo")}
+                    </div>
+                    <div className="ts-camera-controls" aria-hidden="true">
+                      <span className="ts-camera-play">▶</span>
+                      <span className="ts-camera-shutter">●</span>
+                      <span className="ts-camera-wheel">SET</span>
+                    </div>
+                  </div>
                   <div className="ts-torn-title" aria-label={"Photo dump: " + storyTitle}>
                     <span>photo</span>
                     <strong>dump</strong>
