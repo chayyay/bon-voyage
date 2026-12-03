@@ -49,8 +49,9 @@ export type AppData = {
   profile: ProfileData;
 };
 
-const memory = (id: string, caption: string, note: string, date: string, location: string, tags: string[] = []): Memory => ({
+const memory = (id: string, caption: string, note: string, date: string, location: string, tags: string[] = [], media?: string): Memory => ({
   id, caption, note, date, location, tags,
+  ...(media ? { media, mediaType: "image" as const } : {}),
 });
 
 export const initialData: AppData = {
@@ -74,9 +75,9 @@ export const initialData: AppData = {
       startDate: "2025-04-12", endDate: "2025-04-18", status: "Ongoing", private: true,
       companions: "Maya, Theo", quadrant: 0,
       memories: [
-        memory("tokyo-1", "Lost in the neon glow", "The city felt like a movie — busy, bright, and full of tiny quiet corners.", "2025-04-12", "Shibuya", ["night", "city"]),
-        memory("tokyo-2", "A slower kind of morning", "We found a tiny kissaten and let the morning unfold without a plan.", "2025-04-13", "Harajuku", ["coffee"]),
-        memory("tokyo-3", "Lanterns after rain", "Every sign reflected twice on the wet streets.", "2025-04-14", "Shinjuku", ["rain", "food"]),
+        memory("tokyo-1", "Lost in the neon glow", "The city felt electric and alive beneath the Shibuya lights.", "2025-04-12", "Shibuya", ["night", "city"], "/memories/shibuya.webp"),
+        memory("tokyo-2", "A slower kind of morning", "A lovely street-side moment in Harajuku.", "2025-04-13", "Harajuku", ["coffee", "street"], "/memories/harajuku.webp"),
+        memory("tokyo-3", "Shibuya Crossing", "The famous crossing, glowing with the energy of Tokyo.", "2025-04-14", "Shibuya Crossing", ["city", "crossing"], "/memories/shibuya-crossing.webp"),
       ],
     },
     {
@@ -117,16 +118,21 @@ function restoreAppData(value: unknown): AppData {
 
   const trips: Trip[] = tripsSource.filter(isRecord).filter(trip => trip.id !== "santorini" && trip.id !== "como").map((trip, index) => {
     const memoriesSource = Array.isArray(trip.memories) ? trip.memories : [];
-    const memories: Memory[] = memoriesSource.filter(isRecord).map((item, memoryIndex) => ({
-      id: safeString(item.id, `restored-memory-${index}-${memoryIndex}`),
-      caption: safeString(item.caption, ""),
-      note: safeString(item.note, ""),
-      date: safeString(item.date, ""),
-      location: safeString(item.location, ""),
-      tags: Array.isArray(item.tags) ? item.tags.filter((tag): tag is string => typeof tag === "string") : [],
-      ...(typeof item.media === "string" ? { media: item.media } : {}),
-      ...(item.mediaType === "image" || item.mediaType === "video" ? { mediaType: item.mediaType } : {}),
-    }));
+    const memories: Memory[] = memoriesSource.filter(isRecord).map((item, memoryIndex) => {
+      const id = safeString(item.id, `restored-memory-${index}-${memoryIndex}`);
+      const demoMemory = initialData.trips.flatMap(seedTrip => seedTrip.memories).find(seed => seed.id === id);
+      const needsDemoPhoto = typeof item.media !== "string" && Boolean(demoMemory?.media);
+      return {
+        id,
+        caption: needsDemoPhoto ? demoMemory!.caption : safeString(item.caption, ""),
+        note: needsDemoPhoto ? demoMemory!.note : safeString(item.note, ""),
+        date: safeString(item.date, ""),
+        location: needsDemoPhoto ? demoMemory!.location : safeString(item.location, ""),
+        tags: Array.isArray(item.tags) ? item.tags.filter((tag): tag is string => typeof tag === "string") : [],
+        ...(typeof item.media === "string" ? { media: item.media } : demoMemory?.media ? { media: demoMemory.media } : {}),
+        ...(item.mediaType === "image" || item.mediaType === "video" ? { mediaType: item.mediaType } : demoMemory?.media ? { mediaType: "image" as const } : {}),
+      };
+    });
 
     const storedStatus = trip.status === "Ongoing" || trip.status === "Upcoming" || trip.status === "Past"
       ? trip.status
