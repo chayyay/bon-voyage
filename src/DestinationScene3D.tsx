@@ -11,13 +11,13 @@ type LandmarkKind =
   | "mangrove" | "glacier" | "baobab" | "cave" | "ziggurat" | "kasbah" | "saltlake"
   | "palace" | "garden" | "yurt" | "oldtown" | "wall" | "colosseum" | "river" | "bamboo" | "terraces";
 
-type SceneSpec = { kind: LandmarkKind; terrain: Terrain; names: [string, string, string] };
+type SceneSpec = { kind: LandmarkKind; terrain: Terrain; names: string[] };
 export type DestinationLandmark = { name: string; region: string; description: string };
-export type DestinationSceneDefinition = { terrain: Terrain; landmarks: [DestinationLandmark, DestinationLandmark, DestinationLandmark] };
+export type DestinationSceneDefinition = { terrain: Terrain; landmarks: DestinationLandmark[] };
 type Props = { country: string; onSelect: (index: number) => void };
 
-const S = (kind: LandmarkKind, terrain: Terrain, a: string, b: string, c: string): SceneSpec => ({
-  kind, terrain, names: [a, b, c],
+const S = (kind: LandmarkKind, terrain: Terrain, a: string, b: string, c: string, d?: string): SceneSpec => ({
+  kind, terrain, names: d ? [a, b, c, d] : [a, b, c],
 });
 
 // The country list follows the 177 country/territory features in public/data/countries.geojson.
@@ -66,7 +66,7 @@ const countryScenes: Record<string, SceneSpec> = {
   "Venezuela": S("waterfall", "rainforest", "Angel Falls", "Mount Roraima", "Los Roques"),
   "Guyana": S("waterfall", "rainforest", "Kaieteur Falls", "Iwokrama Rainforest", "Rupununi Savannah"),
   "Suriname": S("forest", "rainforest", "Central Suriname Rainforest", "Paramaribo", "Brownsberg"),
-  "France": S("eiffel", "urban", "Eiffel Tower", "Seine Riverside", "Provence Fields"),
+  "France": S("eiffel", "urban", "Eiffel Tower", "Seine Riverside", "Provence Fields", "Louvre Museum"),
   "Ecuador": S("volcano", "alpine", "Galápagos Islands", "Cotopaxi Volcano", "Quito Old Town"),
   "Puerto Rico": S("fortress", "tropical", "El Morro Fort", "Old San Juan", "El Yunque"),
   "Jamaica": S("waterfall", "tropical", "Dunn's River Falls", "Blue Mountains", "Negril Beach"),
@@ -832,6 +832,64 @@ function addParisBuilding(parent: THREE.Group, x: number, z: number, scale: numb
   addBox(building, -0.02, 0.02, 0.35, 0.17, 0.28, 0.035, "#8d746c");
   addBox(building, 0.28, 1.38, -0.12, 0.12, 0.22, 0.12, "#a78b77");
 }
+function buildLouvre(parent: THREE.Group) {
+  // Pale stone courtyard and the museum's long palace wings.
+  addBox(parent, 0, 0.02, 0, 2.35, 0.08, 1.72, "#d9cbb2");
+  addBox(parent, -0.82, 0.10, -0.40, 0.62, 0.72, 1.22, "#e8ddca");
+  addBox(parent, 0.82, 0.10, -0.40, 0.62, 0.72, 1.22, "#e8ddca");
+  addBox(parent, 0, 0.10, -0.91, 1.30, 0.72, 0.34, "#e6d9c3");
+  addBox(parent, -0.82, 0.80, -0.40, 0.70, 0.10, 1.30, "#c9b99f");
+  addBox(parent, 0.82, 0.80, -0.40, 0.70, 0.10, 1.30, "#c9b99f");
+  addBox(parent, 0, 0.80, -0.91, 1.38, 0.10, 0.40, "#c9b99f");
+
+  // Repeated blue-grey windows make the palace wings read as a museum facade.
+  for (const x of [-1.02, -0.78, 0.78, 1.02]) {
+    addBox(parent, x, 0.34, 0.215, 0.12, 0.24, 0.025, "#8daeb3", 0.42);
+    addBox(parent, x, 0.60, 0.215, 0.12, 0.035, 0.035, "#f3e8d4");
+  }
+  for (const x of [-0.38, 0, 0.38]) {
+    addBox(parent, x, 0.34, -0.725, 0.12, 0.24, 0.025, "#8daeb3", 0.42);
+  }
+
+  // The signature Louvre glass pyramid.
+  addBox(parent, 0, 0.10, 0.20, 1.16, 0.035, 1.16, "#b9c9c3");
+  const pyramid = new THREE.Mesh(
+    new THREE.ConeGeometry(0.57, 0.88, 4),
+    new THREE.MeshPhysicalMaterial({
+      color: "#a8d6dc",
+      roughness: 0.16,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    }),
+  );
+  pyramid.rotation.y = Math.PI / 4;
+  pyramid.position.set(0, 0.56, 0.20);
+  pyramid.castShadow = true;
+  parent.add(pyramid);
+
+  const apex = new THREE.Vector3(0, 1.0, 0.20);
+  const baseCorners = [
+    new THREE.Vector3(-0.57, 0.12, -0.37),
+    new THREE.Vector3(0.57, 0.12, -0.37),
+    new THREE.Vector3(0.57, 0.12, 0.77),
+    new THREE.Vector3(-0.57, 0.12, 0.77),
+  ];
+  baseCorners.forEach(corner => addBeam(parent, corner, apex, 0.018, "#dce8e3"));
+
+  // Smaller glass pyramid and a reflecting pool complete the courtyard.
+  const smallPyramid = new THREE.Mesh(
+    new THREE.ConeGeometry(0.20, 0.34, 4),
+    new THREE.MeshPhysicalMaterial({ color: "#b6dce0", roughness: 0.18, transparent: true, opacity: 0.68 }),
+  );
+  smallPyramid.rotation.y = Math.PI / 4;
+  smallPyramid.position.set(-0.82, 0.29, 0.68);
+  smallPyramid.castShadow = true;
+  parent.add(smallPyramid);
+  addBox(parent, 0.82, 0.11, 0.76, 0.62, 0.035, 0.28, "#8fc8d0", 0.28);
+}
+
 function buildFranceShowcase(world: THREE.Group, palette: typeof palettes[T]) {
   addWaterway(world, [[-3.0, 1.45], [-1.65, 1.25], [-0.15, 1.48], [1.25, 1.28], [2.9, 1.48]], palette.water);
   addFlatPath(world, -1.8, 0.86, 1.8, 0.18, -0.16, "#d4c2a2");
@@ -850,9 +908,16 @@ function buildFranceShowcase(world: THREE.Group, palette: typeof palettes[T]) {
   addRoundedTree(world, 2.72, 0.58, 0.82, "#7e9d7d");
   addRoundedTree(world, -2.75, -1.35, 0.72, "#86a47e");
   addRoundedTree(world, 1.68, -1.55, 0.62, "#7d9a79");
-  // Provence-inspired lavender rows.
+  // The Louvre courtyard sits beside the Seine, with its glass pyramid as the focal point.
+  const louvre = new THREE.Group();
+  louvre.position.set(1.22, 0.12, -0.10);
+  louvre.scale.setScalar(0.48);
+  world.add(louvre);
+  buildLouvre(louvre);
+
+  // Provence-inspired lavender rows remain as a separate countryside detail.
   for (let row = 0; row < 3; row++) for (let column = 0; column < 5; column++) {
-    const x = 1.45 + column * 0.22, z = -1.12 + row * 0.18;
+    const x = 1.45 + column * 0.22, z = -1.78 + row * 0.16;
     addCylinder(world, x, 0.02, z, 0.012, 0.018, 0.19, "#668b70", 5);
     addSphere(world, x, 0.23, z, 0.075, 0.10, 0.075, row % 2 ? "#a48abf" : "#8e79b2");
   }
@@ -1163,11 +1228,12 @@ function inferLandmarkKind(name: string, terrain: Terrain): LandmarkKind {
 export function getDestinationScene(country: string): DestinationSceneDefinition {
   const normalized = country.trim();
   const spec = countryScenes[normalized] || S("monument", "urban", normalized + " Heritage Landmark", "Local Landscape", "Cultural District");
-  const curatedDescriptions: Record<string, [string, string, string]> = {
+  const curatedDescriptions: Record<string, string[]> = {
     France: [
       "A detailed miniature of the Eiffel Tower rising above the Champ de Mars and classic Parisian rooftops.",
       "A Seine-side scene with a stone bridge, riverside promenade and Parisian architecture.",
       "A small Provence-inspired lavender field with rows of purple blooms and warm countryside tones.",
+      "The Louvre Museum courtyard with its iconic glass pyramid, pale stone palace wings and reflecting pool.",
     ],
     Japan: [
       "Mount Fuji with its snow-covered summit overlooking the calm waters of Lake Kawaguchi.",
@@ -1183,11 +1249,11 @@ export function getDestinationScene(country: string): DestinationSceneDefinition
   const descriptions = curatedDescriptions[normalized];
   const labels = spec.names.map((name, index) => ({
     name,
-    region: index === 0 ? "SIGNATURE LANDMARK" : index === 1 ? "ICONIC LANDSCAPE" : "LOCAL HIGHLIGHT",
+    region: index === 0 ? "SIGNATURE LANDMARK" : index === 1 ? "ICONIC LANDSCAPE" : index === 2 ? "LOCAL HIGHLIGHT" : "MUSEUM & CULTURE",
     description: descriptions?.[index] || (index === 0
       ? "A miniature 3D scene inspired by " + name + " and its surrounding landscape."
       : "A little scene from " + name + ", part of the " + normalized + " story."),
-  })) as [DestinationLandmark, DestinationLandmark, DestinationLandmark];
+  }));
   return { terrain: spec.terrain, landmarks: labels };
 }
 
