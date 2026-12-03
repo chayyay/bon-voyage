@@ -363,7 +363,7 @@ function DestinationDiorama({ feature, memory, onBack, openScrapbook, isWishlist
   </div>;
 }
 
-function Explore({ data, openScrapbook, onAddToWishlist, embedded = false }: { data: AppData; openScrapbook: () => void; onAddToWishlist: (country: string, code: string) => void; embedded?: boolean }) {
+function Explore({ data, openScrapbook, onAddToWishlist, embedded = false }: { data: AppData; openScrapbook: (country: string) => void; onAddToWishlist: (country: string, code: string) => void; embedded?: boolean }) {
   const globeElement = useRef<HTMLDivElement>(null);
   const globeInstance = useRef<GlobeInstance | null>(null);
   const dataRef = useRef(data);
@@ -558,7 +558,7 @@ function Explore({ data, openScrapbook, onAddToWishlist, embedded = false }: { d
           setSelected(null);
           setRetry(value => value + 1);
         }}
-        openScrapbook={openScrapbook}
+        openScrapbook={() => openScrapbook(featureName(selected))}
         isWishlisted={data.wishlist.some(item => normalizeCountry(item.country) === normalizeCountry(featureName(selected)))}
         onAddToWishlist={() => onAddToWishlist(featureName(selected), String(selected.properties.ISO_A2_EH || selected.properties.ISO_A2 || ""))}
       />
@@ -818,7 +818,7 @@ function MyPlans({ data, open, openJournal, removeWishlist, onExplore }: {
 function MyWorld({ data, open, openScrapbook, openJournal, onAddToWishlist, removeWishlist }: {
   data: AppData;
   open: (m: Modal) => void;
-  openScrapbook: () => void;
+  openScrapbook: (country: string) => void;
   openJournal: (id: string) => void;
   onAddToWishlist: (country: string, code: string) => void;
   removeWishlist: (id: string) => void;
@@ -1613,6 +1613,15 @@ export default function App() {
     setJournalId(null);
     setScrapbook(true);
   };
+  const openCountryScrapbook = (country: string) => {
+    const matching = data.trips.filter(trip => normalizeCountry(trip.country) === normalizeCountry(country) && trip.status !== "Upcoming");
+    const trip = matching.find(item => item.scrapbook) || matching.find(item => item.memories.length > 0) || matching[0];
+    if (!trip) { window.alert("No scrapbook yet for " + country + ". Add a trip and some memories first."); return; }
+    setActiveTripId(trip.id);
+    setJournalId(null);
+    setModal(null);
+    setScrapbook(true);
+  };
   const activeTrip = data.trips.find(trip => trip.id === activeTripId) || data.trips[0];
   const journalTrip = data.trips.find(trip => trip.id === journalId);
   const activeCollection = data.collections.find(collection => collection.id === activeCollectionId);
@@ -1683,7 +1692,7 @@ export default function App() {
         <div className="content">
           {tab === "home" && <Home data={data} open={open} setTab={setTab} openJournal={openJournal} openScrapbook={openTripScrapbook}/>}
           {tab === "trips" && <Trips trips={data.trips} open={open} openJournal={openJournal}/>}
-          {tab === "world" && <MyWorld data={data} open={open} openScrapbook={() => openTripScrapbook()} openJournal={openJournal} onAddToWishlist={addWishlistCountry} removeWishlist={removeWishlistCountry}/>}
+          {tab === "world" && <MyWorld data={data} open={open} openScrapbook={openCountryScrapbook} openJournal={openJournal} onAddToWishlist={addWishlistCountry} removeWishlist={removeWishlistCountry}/>}
           {tab === "profile" && <Profile data={data} open={open} renameCollection={(id, name) => setData(current => ({ ...current, collections: current.collections.map(collection => collection.id === id ? { ...collection, name } : collection) }))} openPlaces={() => setShowAllPlaces(true)} openCollection={setActiveCollectionId}/>}
         </div>
         <nav className="bottom-nav" aria-label="Main navigation">
