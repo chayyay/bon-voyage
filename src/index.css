@@ -346,3 +346,164 @@ h2 { font-size: 21px; letter-spacing: -.4px; }
     opacity: 1;
   }
 }
+
+
+/* Touch reliability and iPhone 16 Pro viewport/safe-area support */
+html, body, #root {
+  width: 100%;
+  height: 100%;
+}
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+button, a, input, select, textarea {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.phone {
+  isolation: isolate;
+}
+@media (max-width: 699px) {
+  .app-shell {
+    width: 100%;
+    height: 100dvh;
+    min-height: 100dvh;
+  }
+  .phone {
+    width: 100%;
+    max-width: 430px;
+    height: 100dvh;
+    min-height: 100dvh;
+    overflow: hidden;
+  }
+  .content {
+    position: relative;
+    z-index: 1;
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    padding-bottom: calc(104px + env(safe-area-inset-bottom));
+  }
+  .bottom-nav {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: calc(76px + env(safe-area-inset-bottom));
+    padding: 7px 8px max(10px, env(safe-area-inset-bottom));
+    z-index: 120;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    visibility: visible;
+    opacity: 1;
+  }
+  .bottom-nav > button,
+  .nav-center > button:last-child {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px 2px;
+    position: relative;
+    z-index: 1;
+  }
+  .nav-center { z-index: 2; }
+  .add-button {
+    width: 58px;
+    height: 58px;
+    top: -32px;
+    z-index: 3;
+  }
+  /* The old nav z-index was above this sheet, covering its bottom actions. */
+  .modal-layer {
+    z-index: 220;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .form-sheet, .bottom-sheet {
+    max-height: calc(92dvh - env(safe-area-inset-top));
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+}
+.real-globe-stage {
+  height: clamp(360px, 48dvh, 430px);
+  isolation: isolate;
+}
+.globe-canvas {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.globe-canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: none;
+}
+.globe-controls {
+  position: absolute;
+  right: 13px;
+  bottom: 35px;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.globe-controls button {
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  min-height: 42px;
+  border: 1px solid #e7dcd1;
+  border-radius: 14px;
+  background: #fffdf4ed;
+  color: #42586d;
+  box-shadow: 0 4px 14px #4c40351f;
+  font-size: 18px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(8px);
+}
+.globe-error {
+  position: absolute;
+  inset: 15% 12%;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 20px;
+  background: #fffdf4ed;
+  color: #42586d;
+  text-align: center;
+  box-shadow: 0 8px 28px #42586d24;
+}
+.globe-error p { font-size: 12px; line-height: 1.5; }
+.globe-error button {
+  min-height: 42px;
+  border: 0;
+  border-radius: 12px;
+  padding: 0 18px;
+  background: #42586d;
+  color: white;
+  font-weight: 700;
+}
+.globe-loading { pointer-events: none; }
+.atlas-shortcuts > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.atlas-shortcuts button {
+  min-height: 40px;
+  padding: 8px 13px;
+  touch-action: manipulation;
+}
+.scene-labels button { min-height: 36px; }
+.destination-scene-canvas { touch-action: none; }
+@media (max-width: 699px) {
+  .real-globe-stage { margin-left: -20px; margin-right: -20px; }
+  .globe-controls { right: 11px; bottom: 39px; }
+  .globe-controls button { width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
+}
