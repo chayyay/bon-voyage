@@ -37,7 +37,7 @@ export type Trip = {
   scrapbook?: ScrapbookData;
 };
 
-export type Collection = { id: string; name: string; color: string; memories: number };
+export type Collection = { id: string; name: string; color: string; memories: number; memoryIds?: string[] };
 export type Place = { id: string; name: string; country: string; note: string };
 export type WishlistItem = { id: string; country: string; code: string; addedAt: string };
 export type ProfileData = { name: string; username: string; home: string; bio: string };
@@ -61,9 +61,7 @@ export const initialData: AppData = {
     bio: "Collecting little moments, beautiful places and stories worth remembering.",
   },
   collections: [
-    { id: "beach", name: "Beach Escapes", color: "butter", memories: 6 },
-    { id: "cafe", name: "Cafe Diaries", color: "sage", memories: 12 },
-    { id: "food", name: "Food Around the World", color: "lavender", memories: 18 },
+    { id: "asia", name: "Asia", color: "sage", memories: 0, memoryIds: [] },
   ],
   places: [
     { id: "shibuya", name: "Shibuya Crossing", country: "Japan", note: "Neon, rain and late-night ramen." },
@@ -156,12 +154,26 @@ function restoreAppData(value: unknown): AppData {
     };
   });
 
-  const collections: Collection[] = collectionsSource.filter(isRecord).map((item, index) => ({
-    id: safeString(item.id, `restored-collection-${index}`),
-    name: safeString(item.name, "Untitled collection"),
-    color: safeString(item.color, "sage"),
-    memories: typeof item.memories === "number" && Number.isFinite(item.memories) ? item.memories : 0,
-  }));
+  const restoredCollections: Collection[] = collectionsSource.filter(isRecord).map((item, index) => {
+    const memoryIds = Array.isArray(item.memoryIds)
+      ? item.memoryIds.filter((id): id is string => typeof id === "string")
+      : [];
+    return {
+      id: safeString(item.id, `restored-collection-${index}`),
+      name: safeString(item.name, "Untitled collection"),
+      color: safeString(item.color, "sage"),
+      memories: memoryIds.length,
+      memoryIds,
+    };
+  });
+  // Replace the three original demo folders with one simple Asia starter collection,
+  // while preserving any collections the user created themselves.
+  const legacyDemoIds = new Set(["beach", "cafe", "food"]);
+  const hadLegacyDemos = restoredCollections.some(collection => legacyDemoIds.has(collection.id));
+  const collections = restoredCollections.filter(collection => !legacyDemoIds.has(collection.id));
+  if (hadLegacyDemos && !collections.some(collection => collection.name.trim().toLowerCase() === "asia")) {
+    collections.unshift({ id: "asia", name: "Asia", color: "sage", memories: 0, memoryIds: [] });
+  }
 
   const places: Place[] = placesSource.filter(isRecord).map((item, index) => ({
     id: safeString(item.id, `restored-place-${index}`),
