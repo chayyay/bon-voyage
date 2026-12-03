@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
 type Terrain = "tropical" | "coast" | "alpine" | "desert" | "rainforest" | "savanna" | "arctic" | "urban" | "river" | "steppe" | "highlands" | "island";
@@ -9,7 +9,7 @@ type LandmarkKind =
   | "arch" | "monument" | "saltflat" | "canyon" | "crater" | "reef" | "hills" | "fjord"
   | "parliament" | "cathedral" | "island" | "wetland" | "rock" | "bay" | "safari" | "canal"
   | "mangrove" | "glacier" | "baobab" | "cave" | "ziggurat" | "kasbah" | "saltlake"
-  | "palace" | "garden" | "yurt";
+  | "palace" | "garden" | "yurt" | "oldtown" | "wall" | "colosseum";
 
 type SceneSpec = { kind: LandmarkKind; terrain: Terrain; names: [string, string, string] };
 export type DestinationLandmark = { name: string; region: string; description: string };
@@ -27,7 +27,7 @@ const countryScenes: Record<string, SceneSpec> = {
   "United Republic of Tanzania": S("mountain", "savanna", "Mount Kilimanjaro", "Serengeti Plains", "Zanzibar Coast"),
   "Western Sahara": S("canyon", "desert", "Sahara Dunes", "Atlantic Coast", "Desert Oasis"),
   "Canada": S("mountain", "alpine", "Moraine Lake", "Canadian Rockies", "Lake Louise"),
-  "United States of America": S("canyon", "arid" as Terrain, "Grand Canyon", "Statue of Liberty", "Golden Gate Bridge"),
+  "United States of America": S("canyon", "desert", "Grand Canyon", "Statue of Liberty", "Golden Gate Bridge"),
   "Kazakhstan": S("canyon", "steppe", "Charyn Canyon", "Kazakh Steppe", "Almaty Mountains"),
   "Uzbekistan": S("dome", "desert", "Registan Square", "Samarkand Domes", "Silk Road"),
   "Papua New Guinea": S("mountain", "rainforest", "Kokoda Highlands", "Tropical Fjords", "Coral Coast"),
@@ -168,7 +168,7 @@ const countryScenes: Record<string, SceneSpec> = {
   "Denmark": S("village", "coast", "Nyhavn", "Rosenborg Castle", "Little Mermaid"),
   "United Kingdom": S("bridge", "urban", "Tower Bridge", "Big Ben", "Scottish Highlands"),
   "Iceland": S("waterfall", "arctic", "Skógafoss", "Reynisfjara", "Kirkjufell"),
-  "Azerbaijan": S("tower", "arid" as Terrain, "Flame Towers", "Gobustan Mud Volcanoes", "Baku Old City"),
+  "Azerbaijan": S("tower", "desert", "Flame Towers", "Gobustan Mud Volcanoes", "Baku Old City"),
   "Georgia": S("church", "alpine", "Gergeti Trinity Church", "Caucasus Mountains", "Tbilisi Old Town"),
   "Philippines": S("hills", "tropical", "Chocolate Hills", "Banaue Rice Terraces", "Palawan Lagoons"),
   "Malaysia": S("tower", "tropical", "Petronas Towers", "Batu Caves", "Langkawi Coast"),
@@ -190,7 +190,7 @@ const countryScenes: Record<string, SceneSpec> = {
   "Libya": S("ruins", "desert", "Leptis Magna", "Sahara Oasis", "Tripoli Old City"),
   "Ethiopia": S("church", "highlands", "Lalibela Rock Churches", "Simien Mountains", "Danakil Depression"),
   "Djibouti": S("saltlake", "desert", "Lake Assal", "Lac Abbé", "Gulf of Tadjoura"),
-  "Somaliland": S("cliff", "arid" as Terrain, "Laas Geel", "Berbera Coast", "Cal Madow"),
+  "Somaliland": S("cliff", "desert", "Laas Geel", "Berbera Coast", "Cal Madow"),
   "Uganda": S("forest", "rainforest", "Bwindi Forest", "Murchison Falls", "Rwenzori Mountains"),
   "Rwanda": S("volcano", "rainforest", "Volcanoes National Park", "Lake Kivu", "Nyungwe Forest"),
   "Bosnia and Herzegovina": S("bridge", "alpine", "Stari Most", "Sarajevo Old Town", "Kravica Falls"),
@@ -685,6 +685,9 @@ function buildLandmark(parent: THREE.Group, kind: LandmarkKind, palette: typeof 
     case "ziggurat": buildZiggurat(parent, palette); break;
     case "kasbah": buildKasbah(parent, palette); break;
     case "palace": buildPalace(parent, palette); break;
+    case "oldtown": buildVillage(parent, palette); break;
+    case "wall": buildWall(parent, palette); break;
+    case "colosseum": buildColosseum(parent); break;
     case "garden": buildGarden(parent, palette); break;
     case "yurt": buildYurt(parent, palette); break;
     default: buildMonument(parent, palette);
@@ -779,7 +782,7 @@ export function getDestinationScene(country: string): DestinationSceneDefinition
 export default function DestinationScene3D({ country, onSelect }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<number | null>(null);
-  const sceneSpec = countryScenes[country.trim()] || S("monument", "urban", country + " Heritage Landmark", "Local Landscape", "Cultural District");
+  const sceneSpec = useMemo(() => countryScenes[country.trim()] || S("monument", "urban", country + " Heritage Landmark", "Local Landscape", "Cultural District"), [country]);
 
   useEffect(() => {
     if (!host.current) return;
@@ -823,11 +826,13 @@ export default function DestinationScene3D({ country, onSelect }: Props) {
     fill.position.set(6, 4, -5);
     scene.add(fill);
 
+    const skyDecor = new THREE.Group();
+    scene.add(skyDecor);
     const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(0.38, 20, 14), new THREE.MeshBasicMaterial({ color: "#fff0c7" }));
     sunDisc.position.set(-3.4, 3.55, -3.1);
-    scene.add(sunDisc);
-    addCloud(scene, 2.75, 3.35, -2.8, 0.8);
-    addCloud(scene, -2.4, 3.0, -3.3, 0.56);
+    skyDecor.add(sunDisc);
+    addCloud(skyDecor, 2.75, 3.35, -2.8, 0.8);
+    addCloud(skyDecor, -2.4, 3.0, -3.3, 0.56);
 
     const world = new THREE.Group();
     scene.add(world);
