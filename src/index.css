@@ -633,3 +633,50 @@ h2 { font-size: 23px; }
     padding-bottom: calc(104px + env(safe-area-inset-bottom));
   }
 }
+
+
+/* Country-specific illustrated passport stamp collection */
+.stamp-pink { color: #9c5c76; background: #f8dce7; }
+.stamp-blue { color: #4f8198; background: #dceff6; }
+.stamp-green { color: #5d7953; background: #e3edd9; }
+.stamp-purple { color: #77619c; background: #e9e0f6; }
+.stamp-yellow { color: #94783e; background: #fbefc9; }
+.stamp-turquoise { color: #3f8178; background: #d9f0eb; }
+.stamp-coral { color: #a75e54; background: #f8e0d9; }
+.stamp-art { display: block; width: 64px; height: 48px; margin: 5px 0; overflow: visible; }
+.stamp-inner > span { font-size: 8px; letter-spacing: .7px; }
+.stamp-inner h3 { font-size: 13px; letter-spacing: .3px; }
+.stamp-inner small { font-size: 8px; }
+.stamp-large { width: 170px; height: 194px; }
+.stamp-large .stamp-art { width: 94px; height: 70px; margin: 8px 0; }
+.stamp-detail > p:last-child { font-size: 13px; line-height: 1.5; }
+.passport-summary span { font-size: 10px; }
+.passport-summary strong { font-size: 27px; }
+.passport-screen .section-title > span { font-size: 12px; color: #82766f; }
+
+.search input { font-size: 15px; }
+.pills button { font-size: 13px; min-height: 40px; }
+.trip-tile h3 { font-size: 15px; }
+.trip-tile p, .trip-tile small { font-size: 11px; }
+.profile-card > p { font-size: 12px; }
+.profile-card em { font-size: 15px; line-height: 1.5; }
+.level span { font-size: 11px; }
+.profile-stats span { font-size: 10px; }
+.collections b { font-size: 13px; }
+.collections small { font-size: 10px; }
+.country-top p { font-size: 10px; }
+.country-stats span { font-size: 10px; }
+.form-sheet label { font-size: 13px; }
+.form-sheet input, .form-sheet select, .form-sheet textarea { font-size: 15px; }
+.primary-button { font-size: 14px; }
+.memory-copy > span { font-size: 11px; }
+.memory-copy p { font-size: 13px; line-height: 1.45; }
+.memory-copy h3 { font-size: 18px; }
+.empty-state h3 { font-size: 20px; }
+.empty-state p { font-size: 14px; line-height: 1.45; }
+
+@media (max-width: 699px) {
+  .stamp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .stamp { max-width: 150px; width: 100%; justify-self: center; }
+  .stamp-large { max-width: none; }
+}
