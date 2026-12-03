@@ -1527,7 +1527,7 @@ function ActionModal({ modal, close, setModal, data, activeTripId, chooseCreatio
     try { setMedia({ data: await fileToDataUrl(file), type: file.type.startsWith("video/") ? "video" : "image" }); }
     catch (error) { setMedia({ error: error instanceof Error ? error.message : "Upload failed." }); }
   };
-  if (saved) return <div className="modal-layer"><div className="success-card"><span><Icon name="check" size={36}/></span><h2>Saved locally</h2><p>Your changes are stored on this device and will remain after refresh.</p><button onClick={close}>Done</button></div></div>;
+  if (saved) return <div className="modal-layer"><div className="success-card"><span><Icon name="check" size={36}/></span><h2>Saved</h2><button onClick={close}>Done</button></div></div>;
   if (modal === "create") return <div className="modal-layer" onClick={close}><div className="bottom-sheet" onClick={event => event.stopPropagation()}>
     <div className="handle"/><div className="sheet-title"><div><p className="eyebrow coral">MAKE A MEMORY</p><h2>Create something</h2></div><button onClick={close}><Icon name="close"/></button></div>
     {[
@@ -1566,7 +1566,7 @@ function ActionModal({ modal, close, setModal, data, activeTripId, chooseCreatio
     setSaved(true);
   };
   const title = modal === "trip" ? "New trip" : modal === "memory" ? "Add a memory" : modal === "collection" ? "New collection" : modal === "place" ? "Add a place" : "Edit profile";
-  return <div className="modal-layer"><form className="form-sheet" onSubmit={submit}><div className="handle"/><div className="sheet-title"><div><p className="eyebrow coral">SAVED ON THIS DEVICE</p><h2>{title}</h2></div><button type="button" onClick={close}><Icon name="close"/></button></div>
+  return <div className="modal-layer"><form className="form-sheet" onSubmit={submit}><div className="handle"/><div className="sheet-title"><div><h2>{title}</h2></div><button type="button" onClick={close}><Icon name="close"/></button></div>
     {modal === "trip" && <>
       <label className="upload-cover">{media.data ? <img src={media.data} alt="Cover preview"/> : <Photo quadrant={0}/>}<span><Icon name="camera"/> Choose cover photo</span><input type="file" accept="image/*" onChange={event => upload(event.target.files?.[0])}/></label>
       <label>Trip name<input name="name" required placeholder="Tokyo Adventure"/></label>

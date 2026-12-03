@@ -1410,3 +1410,11 @@ h2 { font-size: 23px; }
 .my-world-screen .world-switch button { font-size: 12px; min-height: 46px; gap: 4px; padding: 5px 2px; white-space: nowrap; }
 .my-world-screen .world-switch button svg { width: 15px; height: 15px; flex-shrink: 0; }
 @media(max-width:360px){.my-world-screen .world-switch button{font-size:11px;gap:3px;}}
+
+/* Prevent Safari's automatic focus zoom without disabling accessible pinch zoom. */
+@media (max-width: 699px) {
+  .phone input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), .phone textarea, .phone select { font-size: 16px !important; }
+  .form-sheet { box-sizing: border-box; max-width: 100%; overflow-x: hidden; }
+  .form-sheet label { min-width: 0; }
+  .form-sheet input:not([type="checkbox"]):not([type="radio"]), .form-sheet select, .form-sheet textarea { box-sizing: border-box; min-width: 0; max-width: 100%; }
+}
