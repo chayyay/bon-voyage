@@ -31,7 +31,7 @@ const countryScenes: Record<string, SceneSpec> = {
   "Kazakhstan": S("canyon", "steppe", "Charyn Canyon", "Kazakh Steppe", "Almaty Mountains"),
   "Uzbekistan": S("dome", "desert", "Registan Square", "Samarkand Domes", "Silk Road"),
   "Papua New Guinea": S("mountain", "rainforest", "Kokoda Highlands", "Tropical Fjords", "Coral Coast"),
-  "Indonesia": S("temple", "tropical", "Uluwatu Sea Temple", "Bali Rice Terraces", "Mount Batur"),
+  "Indonesia": S("cliff", "tropical", "Nusa Penida", "Bali Beach", "Borobudur"),
   "Argentina": S("glacier", "alpine", "Perito Moreno Glacier", "Patagonia Peaks", "Iguazú Falls"),
   "Chile": S("mountain", "alpine", "Torres del Paine", "Atacama Desert", "Easter Island Moai"),
   "Democratic Republic of the Congo": S("volcano", "rainforest", "Virunga Volcanoes", "Congo Rainforest", "Nyiragongo Crater"),
@@ -1085,6 +1085,187 @@ function buildChinaShowcase(world: THREE.Group, palette: typeof palettes[T]) {
   addRoundedTree(world, -0.15, 1.42, 0.48, "#7d9b78");
 }
 
+function buildNusaPenida(parent: THREE.Group, palette: typeof palettes[T]) {
+  const island = new THREE.Group();
+  island.position.set(-1.82, 0.04, -0.02);
+  island.scale.setScalar(0.76);
+  parent.add(island);
+
+  // Faceted limestone headland with a lush green crown, inspired by Nusa Penida.
+  const cliff = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.82, 1.05, 1.12, 8),
+    mat("#d8c8ae"),
+  );
+  cliff.scale.set(1.48, 1, 0.88);
+  cliff.position.set(-0.12, 0.56, -0.16);
+  cliff.rotation.y = 0.16;
+  cliff.castShadow = true;
+  cliff.receiveShadow = true;
+  island.add(cliff);
+
+  const grassCap = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.78, 0.91, 0.17, 8),
+    mat("#a9c58f"),
+  );
+  grassCap.scale.set(1.5, 1, 0.9);
+  grassCap.position.set(-0.12, 1.18, -0.16);
+  grassCap.rotation.y = 0.16;
+  grassCap.castShadow = true;
+  island.add(grassCap);
+
+  // A smaller rock spur creates the steep, broken island-cliff silhouette.
+  const spur = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.52, 0.78, 6),
+    mat("#c8b89e"),
+  );
+  spur.scale.set(1.12, 1, 0.88);
+  spur.position.set(0.67, 0.40, 0.02);
+  spur.rotation.z = -0.12;
+  spur.castShadow = true;
+  island.add(spur);
+
+  addRoundedTree(island, -0.52, -0.22, 0.42, "#6e9d75");
+  addPalm(island, -0.18, -0.45, 0.42, "#6a9d78");
+
+  // Pale sand meets a bright turquoise cove below the cliffs.
+  const cove = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.62, 0.76, 0.055, 24),
+    mat("#82d5e4", 0.28),
+  );
+  cove.scale.set(1.42, 1, 0.82);
+  cove.position.set(0.55, 0.055, 0.83);
+  island.add(cove);
+
+  const beach = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.45, 0.58, 0.065, 24),
+    mat("#f4e8c9"),
+  );
+  beach.scale.set(1.48, 1, 0.72);
+  beach.position.set(0.44, 0.09, 0.66);
+  beach.rotation.y = -0.18;
+  beach.receiveShadow = true;
+  island.add(beach);
+
+  addSphere(island, 0.96, 0.09, 0.95, 0.42, 0.035, 0.20, palette.water, 0.28);
+}
+
+function buildBaliBeach(parent: THREE.Group, palette: typeof palettes[T]) {
+  const beach = new THREE.Group();
+  beach.position.set(1.82, 0.04, 0.64);
+  beach.scale.setScalar(0.72);
+  parent.add(beach);
+
+  // A broad, warm sandy shoreline with a shallow turquoise sea.
+  const sand = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.12, 1.28, 0.09, 24),
+    mat("#f4e8c8"),
+  );
+  sand.scale.set(1.12, 1, 0.76);
+  sand.position.set(-0.08, 0.075, 0.02);
+  sand.receiveShadow = true;
+  beach.add(sand);
+
+  const sea = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.92, 1.08, 0.055, 24),
+    mat("#8ed8e6", 0.28),
+  );
+  sea.scale.set(1.24, 1, 0.74);
+  sea.position.set(0.40, 0.045, 0.62);
+  beach.add(sea);
+
+  const shoreline = addBox(beach, 0.28, 0.095, 0.35, 1.55, 0.035, 0.16, "#fff4d9");
+  shoreline.rotation.y = -0.16;
+
+  // Three leaning coconut palms frame the beach.
+  addPalm(beach, -0.72, -0.38, 0.72, "#66a982");
+  addPalm(beach, -0.12, -0.52, 0.62, "#74b58a");
+  addPalm(beach, 0.48, -0.30, 0.54, "#5f9e79");
+
+  addRoundedTree(beach, 0.92, -0.46, 0.34, "#7ca77b");
+  addSphere(beach, 0.90, 0.10, 0.98, 0.38, 0.035, 0.18, palette.water, 0.28);
+}
+
+function buildBorobudur(parent: THREE.Group, palette: typeof palettes[T]) {
+  const temple = new THREE.Group();
+  temple.position.set(0.02, 0.06, -1.46);
+  temple.scale.setScalar(0.64);
+  parent.add(temple);
+
+  // Garden plinth and the receding square terraces of Borobudur.
+  addBox(temple, 0, 0, 0, 2.45, 0.07, 2.05, "#a9c28f");
+  const stone = "#c8a779";
+  const stoneLight = "#dfc391";
+  const levels = [
+    { width: 1.95, depth: 1.70, height: 0.20, y: 0.07 },
+    { width: 1.68, depth: 1.48, height: 0.18, y: 0.27 },
+    { width: 1.40, depth: 1.24, height: 0.17, y: 0.45 },
+    { width: 1.12, depth: 1.02, height: 0.16, y: 0.62 },
+  ];
+  levels.forEach((level, index) => {
+    addBox(
+      temple,
+      0,
+      level.y,
+      -0.04,
+      level.width,
+      level.height,
+      level.depth,
+      index === levels.length - 1 ? stoneLight : stone,
+    );
+    addBox(
+      temple,
+      0,
+      level.y + level.height,
+      -0.04,
+      level.width + 0.055,
+      0.045,
+      level.depth + 0.055,
+      "#b89467",
+    );
+  });
+
+  // Three circular upper terraces and their bell-shaped stupas.
+  const circularLevels = [
+    { radius: 0.54, y: 0.82 },
+    { radius: 0.43, y: 0.99 },
+    { radius: 0.32, y: 1.16 },
+  ];
+  circularLevels.forEach((level, index) => {
+    addCylinder(temple, 0, level.y, -0.04, level.radius, level.radius + 0.07, 0.13, index === 2 ? stoneLight : stone, 12);
+  });
+
+  for (let index = 0; index < 6; index++) {
+    const angle = (index / 6) * Math.PI * 2;
+    const x = Math.cos(angle) * 0.43;
+    const z = -0.04 + Math.sin(angle) * 0.43;
+    addCylinder(temple, x, 1.12, z, 0.075, 0.105, 0.16, "#d5b987", 8);
+    addSphere(temple, x, 1.34, z, 0.105, 0.12, 0.105, "#d8c092");
+    addCone(temple, x, 1.43, z, 0.095, 0.13, "#b89569", 8);
+  }
+
+  // The central main stupa rises above the upper terrace.
+  addCylinder(temple, 0, 1.28, -0.04, 0.17, 0.23, 0.25, "#d8bf91", 10);
+  addSphere(temple, 0, 1.68, -0.04, 0.22, 0.25, 0.22, "#e0c99b");
+  addCone(temple, 0, 1.88, -0.04, 0.105, 0.19, "#b89569", 8);
+
+  // Front stairway and small stone reliefs give the base its temple detail.
+  for (let step = 0; step < 4; step++) {
+    addBox(temple, 0, 0.08 + step * 0.12, 0.80 + step * 0.13, 0.48 + step * 0.13, 0.10, 0.18, "#b99568");
+  }
+  for (const x of [-0.66, -0.33, 0, 0.33, 0.66]) {
+    addBox(temple, x, 0.34, 0.715, 0.10, 0.13, 0.035, "#a9875f");
+  }
+
+  addRoundedTree(temple, -1.18, -0.42, 0.48, palette.foliage);
+  addRoundedTree(temple, 1.18, -0.48, 0.44, "#75a27a");
+}
+
+function buildIndonesiaShowcase(world: THREE.Group, palette: typeof palettes[T]) {
+  buildNusaPenida(world, palette);
+  buildBaliBeach(world, palette);
+  buildBorobudur(world, palette);
+}
+
 function makeIslandShape() {
   const shape = new THREE.Shape();
   shape.moveTo(-3.55, -1.1);
@@ -1237,11 +1418,22 @@ export function getDestinationScene(country: string): DestinationSceneDefinition
       "A traditional red-and-gold palace inspired by Beijing's Forbidden City architecture.",
       "Tall, sculpted limestone pillars inspired by the dramatic Zhangjiajie mountain landscape.",
     ],
+    Indonesia: [
+      "Dramatic island cliffs with bright blue water and tropical scenery.",
+      "A sunny Bali beach with palm trees, shoreline, and relaxed coastal vibes.",
+      "A miniature of Borobudur with layered temple structure and surrounding greenery.",
+    ],
   };
   const descriptions = curatedDescriptions[normalized];
+  const regionLabels: Record<string, string> = {
+    "Louvre Museum": "MUSEUM & CULTURE",
+    "Nusa Penida": "CLIFFS & TURQUOISE SEA",
+    "Bali Beach": "SAND, PALMS & OCEAN",
+    "Borobudur": "TEMPLE LANDMARK",
+  };
   const labels = spec.names.map((name, index) => ({
     name,
-    region: name === "Louvre Museum" ? "MUSEUM & CULTURE" : index === 0 ? "SIGNATURE LANDMARK" : index === 1 ? "ICONIC LANDSCAPE" : "LOCAL HIGHLIGHT",
+    region: regionLabels[name] || (index === 0 ? "SIGNATURE LANDMARK" : index === 1 ? "ICONIC LANDSCAPE" : "LOCAL HIGHLIGHT"),
     description: descriptions?.[index] || (index === 0
       ? "A miniature 3D scene inspired by " + name + " and its surrounding landscape."
       : "A little scene from " + name + ", part of the " + normalized + " story."),
@@ -1263,7 +1455,9 @@ export default function DestinationScene3D({ country, onSelect }: Props) {
         ? { ...palettes.alpine, sky: "#dcecf2", ground: "#e8dfcb", base: "#b8a98e", water: "#82c8d4", hill: "#aec59e", rock: "#8299a2", foliage: "#6b9277", accent: "#d78e9e" }
         : country === "China"
           ? { ...palettes.highlands, sky: "#e7e9e2", ground: "#e5d5b6", base: "#ad9673", water: "#83bec4", hill: "#aab991", rock: "#8f806e", foliage: "#688667", accent: "#b65d4e" }
-          : palettes[sceneSpec.terrain];
+          : country === "Indonesia"
+            ? { ...palettes.tropical, sky: "#DDEAF3", ground: "#e8dfc5", base: "#b7a17e", water: "#7ccbdc", hill: "#a9c99d", rock: "#b5a084", foliage: "#639b75", accent: "#d9a77a" }
+            : palettes[sceneSpec.terrain];
     const width = Math.max(1, el.clientWidth);
     const height = Math.max(1, el.clientHeight);
     const scene = new THREE.Scene();
@@ -1312,11 +1506,12 @@ export default function DestinationScene3D({ country, onSelect }: Props) {
 
     const world = new THREE.Group();
     scene.add(world);
-    if (country === "France" || country === "Japan" || country === "China") {
+    if (country === "France" || country === "Japan" || country === "China" || country === "Indonesia") {
       addPlatform(world, palette, false);
       if (country === "France") buildFranceShowcase(world, palette);
       else if (country === "Japan") buildJapanShowcase(world, palette);
-      else buildChinaShowcase(world, palette);
+      else if (country === "China") buildChinaShowcase(world, palette);
+      else buildIndonesiaShowcase(world, palette);
     } else {
       addPlatform(world, palette);
       addLandscape(world, sceneSpec.terrain, palette);
