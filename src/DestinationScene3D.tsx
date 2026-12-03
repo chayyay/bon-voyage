@@ -1,119 +1,938 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 
+type Terrain = "tropical" | "coast" | "alpine" | "desert" | "rainforest" | "savanna" | "arctic" | "urban" | "river" | "steppe" | "highlands" | "island";
+type LandmarkKind =
+  | "eiffel" | "tower" | "temple" | "pagoda" | "mountain" | "volcano" | "pyramid" | "dome"
+  | "castle" | "fortress" | "bridge" | "beach" | "waterfall" | "mosque" | "opera" | "statue"
+  | "windmill" | "cliff" | "ruins" | "forest" | "dam" | "lake" | "harbor" | "church" | "village"
+  | "arch" | "monument" | "saltflat" | "canyon" | "crater" | "reef" | "hills" | "fjord"
+  | "parliament" | "cathedral" | "island" | "wetland" | "rock" | "bay" | "safari" | "canal"
+  | "mangrove" | "glacier" | "baobab" | "cave" | "ziggurat" | "kasbah" | "saltlake"
+  | "palace" | "garden" | "yurt";
+
+type SceneSpec = { kind: LandmarkKind; terrain: Terrain; names: [string, string, string] };
+export type DestinationLandmark = { name: string; region: string; description: string };
+export type DestinationSceneDefinition = { terrain: Terrain; landmarks: [DestinationLandmark, DestinationLandmark, DestinationLandmark] };
 type Props = { country: string; onSelect: (index: number) => void };
 
-const palettes: Record<string, { ground: string; hill: string; water: string; names: string[] }> = {
-  Japan: { ground: "#d9cfae", hill: "#a9bfa0", water: "#8fc8d2", names: ["Mount Fuji", "Kyoto Pagoda", "Tokyo"] },
-  Indonesia: { ground: "#d9c99d", hill: "#7fa77b", water: "#75c5c6", names: ["Borobudur", "Bali Temple", "Mount Bromo"] },
-  France: { ground: "#d9d1b4", hill: "#a8bd98", water: "#8fc6d0", names: ["Eiffel Tower", "Provence", "The Alps"] },
-  Italy: { ground: "#dfd1ad", hill: "#a6bc91", water: "#83c4c9", names: ["Colosseum", "Venice", "Tuscan Hills"] },
-  Greece: { ground: "#e5d7b7", hill: "#b6c6a0", water: "#78c4d2", names: ["Acropolis", "Santorini", "Aegean Sea"] },
+const S = (kind: LandmarkKind, terrain: Terrain, a: string, b: string, c: string): SceneSpec => ({
+  kind, terrain, names: [a, b, c],
+});
+
+// The country list follows the 177 country/territory features in public/data/countries.geojson.
+// Each entry has its own signature landmark and a matching landscape palette.
+const countryScenes: Record<string, SceneSpec> = {
+  "Fiji": S("beach", "tropical", "Mamanuca Islands", "Coral Lagoon", "Palm-fringed Coast"),
+  "United Republic of Tanzania": S("mountain", "savanna", "Mount Kilimanjaro", "Serengeti Plains", "Zanzibar Coast"),
+  "Western Sahara": S("canyon", "desert", "Sahara Dunes", "Atlantic Coast", "Desert Oasis"),
+  "Canada": S("mountain", "alpine", "Moraine Lake", "Canadian Rockies", "Lake Louise"),
+  "United States of America": S("canyon", "arid" as Terrain, "Grand Canyon", "Statue of Liberty", "Golden Gate Bridge"),
+  "Kazakhstan": S("canyon", "steppe", "Charyn Canyon", "Kazakh Steppe", "Almaty Mountains"),
+  "Uzbekistan": S("dome", "desert", "Registan Square", "Samarkand Domes", "Silk Road"),
+  "Papua New Guinea": S("mountain", "rainforest", "Kokoda Highlands", "Tropical Fjords", "Coral Coast"),
+  "Indonesia": S("temple", "tropical", "Uluwatu Sea Temple", "Bali Rice Terraces", "Mount Batur"),
+  "Argentina": S("glacier", "alpine", "Perito Moreno Glacier", "Patagonia Peaks", "Iguazú Falls"),
+  "Chile": S("mountain", "alpine", "Torres del Paine", "Atacama Desert", "Easter Island Moai"),
+  "Democratic Republic of the Congo": S("volcano", "rainforest", "Virunga Volcanoes", "Congo Rainforest", "Nyiragongo Crater"),
+  "Somalia": S("cliff", "desert", "Laas Geel", "Indian Ocean Coast", "Cal Madow"),
+  "Kenya": S("safari", "savanna", "Maasai Mara", "Mount Kenya", "Great Rift Valley"),
+  "Sudan": S("pyramid", "desert", "Meroë Pyramids", "Nile River", "Bayuda Desert"),
+  "Chad": S("rock", "desert", "Ennedi Plateau", "Sahara Dunes", "Lake Chad"),
+  "Haiti": S("fortress", "tropical", "Citadelle Laferrière", "Jacmel Coast", "Kokoye Beach"),
+  "Dominican Republic": S("beach", "tropical", "Punta Cana", "Los Haitises", "Colonial Santo Domingo"),
+  "Russia": S("cathedral", "alpine", "Saint Basil's Cathedral", "Lake Baikal", "Red Square"),
+  "The Bahamas": S("beach", "island", "Exuma Cays", "Pink Sand Beach", "Blue Lagoon"),
+  "Falkland Islands": S("harbor", "coast", "Volunteer Point", "Penguin Coast", "Rocky Shore"),
+  "Norway": S("fjord", "alpine", "Geirangerfjord", "Lofoten Peaks", "Northern Lights"),
+  "Greenland": S("glacier", "arctic", "Ilulissat Icefjord", "Arctic Mountains", "Glacier Coast"),
+  "French Southern and Antarctic Lands": S("glacier", "arctic", "Glacier Coast", "Volcanic Islands", "Southern Ocean"),
+  "East Timor": S("beach", "tropical", "Atauro Island", "Cristo Rei", "Coral Coast"),
+  "South Africa": S("mountain", "savanna", "Table Mountain", "Cape Point", "Boulders Beach"),
+  "Lesotho": S("waterfall", "highlands", "Maletsunyane Falls", "Drakensberg", "Mountain Villages"),
+  "Mexico": S("temple", "tropical", "Chichén Itzá", "Copper Canyon", "Riviera Maya"),
+  "Uruguay": S("village", "coast", "Punta del Este", "Colonia del Sacramento", "Atlantic Coast"),
+  "Brazil": S("statue", "tropical", "Christ the Redeemer", "Iguazu Falls", "Copacabana"),
+  "Bolivia": S("saltflat", "alpine", "Salar de Uyuni", "Laguna Colorada", "Andes Peaks"),
+  "Peru": S("ruins", "alpine", "Machu Picchu", "Sacred Valley", "Rainbow Mountain"),
+  "Colombia": S("village", "tropical", "Cartagena Old Town", "Cocora Valley", "Tayrona Coast"),
+  "Panama": S("canal", "tropical", "Panama Canal", "San Blas Islands", "Casco Viejo"),
+  "Costa Rica": S("volcano", "rainforest", "Arenal Volcano", "Monteverde Cloud Forest", "Manuel Antonio"),
+  "Nicaragua": S("volcano", "tropical", "Ometepe Island", "Granada", "Lake Nicaragua"),
+  "Honduras": S("ruins", "tropical", "Copán Ruins", "Roatán Reef", "Pico Bonito"),
+  "El Salvador": S("volcano", "tropical", "Santa Ana Volcano", "Ruta de las Flores", "Pacific Coast"),
+  "Guatemala": S("temple", "rainforest", "Tikal Temples", "Lake Atitlán", "Antigua"),
+  "Belize": S("reef", "tropical", "Great Blue Hole", "Barrier Reef", "Mayan Ruins"),
+  "Venezuela": S("waterfall", "rainforest", "Angel Falls", "Mount Roraima", "Los Roques"),
+  "Guyana": S("waterfall", "rainforest", "Kaieteur Falls", "Iwokrama Rainforest", "Rupununi Savannah"),
+  "Suriname": S("forest", "rainforest", "Central Suriname Rainforest", "Paramaribo", "Brownsberg"),
+  "France": S("eiffel", "urban", "Eiffel Tower", "Mont Saint-Michel", "Provence Fields"),
+  "Ecuador": S("volcano", "alpine", "Galápagos Islands", "Cotopaxi Volcano", "Quito Old Town"),
+  "Puerto Rico": S("fortress", "tropical", "El Morro Fort", "Old San Juan", "El Yunque"),
+  "Jamaica": S("waterfall", "tropical", "Dunn's River Falls", "Blue Mountains", "Negril Beach"),
+  "Cuba": S("village", "coast", "Havana Malecón", "Viñales Valley", "Trinidad"),
+  "Zimbabwe": S("waterfall", "savanna", "Victoria Falls", "Great Zimbabwe", "Matobo Hills"),
+  "Botswana": S("wetland", "savanna", "Okavango Delta", "Chobe River", "Makgadikgadi Pans"),
+  "Namibia": S("canyon", "desert", "Sossusvlei Dunes", "Deadvlei", "Skeleton Coast"),
+  "Senegal": S("monument", "coast", "African Renaissance Monument", "Pink Lake", "Gorée Island"),
+  "Mali": S("mosque", "desert", "Great Mosque of Djenné", "Timbuktu", "Niger River"),
+  "Mauritania": S("canyon", "desert", "Richat Structure", "Sahara Dunes", "Chinguetti"),
+  "Benin": S("village", "tropical", "Ganvié Stilt Village", "Royal Palaces of Abomey", "Pendjari"),
+  "Niger": S("mosque", "desert", "Agadez Mosque", "Aïr Mountains", "Sahara Caravan"),
+  "Nigeria": S("rock", "tropical", "Zuma Rock", "Olumo Rock", "Lagos Lagoon"),
+  "Cameroon": S("mountain", "rainforest", "Mount Cameroon", "Waza Savannah", "Limbe Coast"),
+  "Togo": S("village", "tropical", "Koutammakou", "Lake Togo", "Kpalimé Hills"),
+  "Ghana": S("castle", "coast", "Cape Coast Castle", "Kakum Canopy", "Kente Village"),
+  "Ivory Coast": S("dome", "tropical", "Basilica of Our Lady of Peace", "Grand-Bassam", "Taï Forest"),
+  "Guinea": S("mountain", "highlands", "Fouta Djallon Highlands", "Mount Nimba", "Atlantic Coast"),
+  "Guinea-Bissau": S("island", "island", "Bijagós Archipelago", "Orango Islands", "Bolama"),
+  "Liberia": S("harbor", "coast", "Providence Island", "Sapo Rainforest", "Robertsport Coast"),
+  "Sierra Leone": S("beach", "coast", "Tokeh Beach", "Tacugama Forest", "Bunce Island"),
+  "Burkina Faso": S("rock", "savanna", "Sindou Peaks", "Loropéni Ruins", "Sahel"),
+  "Central African Republic": S("forest", "rainforest", "Dzanga-Sangha Forest", "Chinko Reserve", "Ubangi River"),
+  "Republic of the Congo": S("forest", "rainforest", "Odzala Forest", "Brazzaville Basilica", "Atlantic Coast"),
+  "Gabon": S("forest", "rainforest", "Loango National Park", "Lopé Forest", "Pongara Coast"),
+  "Equatorial Guinea": S("mountain", "tropical", "Pico Basile", "Bioko Coast", "Malabo"),
+  "Zambia": S("waterfall", "savanna", "Victoria Falls", "South Luangwa", "Lower Zambezi"),
+  "Malawi": S("lake", "tropical", "Lake Malawi", "Mount Mulanje", "Cape Maclear"),
+  "Mozambique": S("beach", "coast", "Bazaruto Archipelago", "Ilha de Moçambique", "Tofo Beach"),
+  "eSwatini": S("mountain", "savanna", "Sibebe Rock", "Ezulwini Valley", "Mlilwane"),
+  "Angola": S("waterfall", "highlands", "Kalandula Falls", "Tundavala Gap", "Namibe Desert"),
+  "Burundi": S("lake", "highlands", "Lake Tanganyika", "Kibira Forest", "Gitega Hills"),
+  "Israel": S("oldtown", "desert", "Jerusalem Old City", "Dead Sea", "Masada"),
+  "Lebanon": S("temple", "coast", "Baalbek Temples", "Jeita Grotto", "Byblos Coast"),
+  "Madagascar": S("baobab", "tropical", "Avenue of the Baobabs", "Tsingy Stone Forest", "Nosy Be"),
+  "Palestine": S("dome", "desert", "Dome of the Rock", "Bethlehem Old Town", "Jericho Oasis"),
+  "Gambia": S("river", "river", "Kunta Kinteh Island", "River Gambia", "Kachikally"),
+  "Tunisia": S("arch", "desert", "El Jem Amphitheatre", "Sidi Bou Said", "Sahara Dunes"),
+  "Algeria": S("canyon", "desert", "Tassili n'Ajjer", "Sahara Dunes", "Casbah of Algiers"),
+  "Jordan": S("rock", "desert", "Petra Treasury", "Wadi Rum", "Dead Sea"),
+  "United Arab Emirates": S("tower", "desert", "Burj Khalifa", "Palm Jumeirah", "Desert Dunes"),
+  "Qatar": S("dome", "desert", "Museum of Islamic Art", "Doha Skyline", "Desert Coast"),
+  "Kuwait": S("tower", "coast", "Kuwait Towers", "Grand Mosque", "Persian Gulf"),
+  "Iraq": S("ziggurat", "desert", "Ziggurat of Ur", "Babylon Ruins", "Tigris River"),
+  "Oman": S("mosque", "desert", "Sultan Qaboos Mosque", "Wahiba Sands", "Musandam Fjords"),
+  "Vanuatu": S("volcano", "island", "Mount Yasur", "Blue Lagoon", "Tanna Coast"),
+  "Cambodia": S("temple", "tropical", "Angkor Wat", "Tonlé Sap", "Bayon Temples"),
+  "Thailand": S("temple", "tropical", "Wat Arun", "Phi Phi Islands", "Chiang Mai Temples"),
+  "Laos": S("waterfall", "rainforest", "Kuang Si Falls", "Luang Prabang", "Mekong River"),
+  "Myanmar": S("pagoda", "tropical", "Bagan Pagodas", "Inle Lake", "Shwedagon Pagoda"),
+  "Vietnam": S("bay", "coast", "Ha Long Bay", "Hoi An Lantern Town", "Terraced Rice Fields"),
+  "North Korea": S("tower", "alpine", "Juche Tower", "Mount Paektu", "Pyongyang"),
+  "South Korea": S("palace", "urban", "Gyeongbokgung Palace", "Jeju Island", "Seoul Skyline"),
+  "Mongolia": S("yurt", "steppe", "Gobi Desert", "Orkhon Valley", "Ger Camp"),
+  "India": S("dome", "tropical", "Taj Mahal", "Jaipur Hawa Mahal", "Kerala Backwaters"),
+  "Bangladesh": S("mangrove", "river", "Sundarbans Mangroves", "Cox's Bazar", "Dhaka Mosque"),
+  "Bhutan": S("temple", "alpine", "Tiger's Nest Monastery", "Himalayan Peaks", "Punakha Dzong"),
+  "Nepal": S("mountain", "alpine", "Mount Everest", "Boudhanath Stupa", "Pokhara Lake"),
+  "Pakistan": S("mosque", "alpine", "Faisal Mosque", "Hunza Valley", "K2"),
+  "Afghanistan": S("mountain", "alpine", "Bamiyan Valley", "Blue Mosque", "Hindu Kush"),
+  "Tajikistan": S("mountain", "alpine", "Pamir Mountains", "Iskanderkul Lake", "Wakhan Valley"),
+  "Kyrgyzstan": S("lake", "alpine", "Issyk-Kul Lake", "Ala Archa", "Yurt Meadows"),
+  "Turkmenistan": S("crater", "desert", "Darvaza Gas Crater", "Ashgabat", "Karakum Dunes"),
+  "Iran": S("arch", "desert", "Naqsh-e Jahan Square", "Persepolis", "Yazd Windcatchers"),
+  "Syria": S("ruins", "desert", "Palmyra Ruins", "Umayyad Mosque", "Aleppo Citadel"),
+  "Armenia": S("temple", "highlands", "Geghard Monastery", "Mount Ararat", "Lake Sevan"),
+  "Sweden": S("village", "alpine", "Gamla Stan", "Stockholm Archipelago", "Northern Lights"),
+  "Belarus": S("castle", "forest", "Mir Castle", "Minsk Old Town", "Belovezhskaya Forest"),
+  "Ukraine": S("cathedral", "river", "Saint Sophia Cathedral", "Carpathian Mountains", "Odesa Coast"),
+  "Poland": S("castle", "alpine", "Wawel Castle", "Kraków Old Town", "Tatra Mountains"),
+  "Austria": S("village", "alpine", "Hallstatt Village", "Schönbrunn Palace", "Alpine Lakes"),
+  "Hungary": S("parliament", "river", "Budapest Parliament", "Chain Bridge", "Danube River"),
+  "Moldova": S("cave", "forest", "Orheiul Vechi", "Mileștii Mici Cellars", "Codru Forest"),
+  "Romania": S("castle", "forest", "Bran Castle", "Transfăgărășan Road", "Danube Delta"),
+  "Lithuania": S("castle", "lake", "Trakai Island Castle", "Vilnius Old Town", "Curonian Spit"),
+  "Latvia": S("village", "forest", "Riga Old Town", "Gauja Valley", "Jūrmala Beach"),
+  "Estonia": S("village", "coast", "Tallinn Old Town", "Lahemaa Coast", "Saaremaa Windmills"),
+  "Germany": S("castle", "forest", "Neuschwanstein Castle", "Brandenburg Gate", "Black Forest"),
+  "Bulgaria": S("temple", "alpine", "Rila Monastery", "Seven Rila Lakes", "Plovdiv Old Town"),
+  "Greece": S("temple", "coast", "Acropolis", "Santorini", "Meteora"),
+  "Turkey": S("dome", "coast", "Hagia Sophia", "Cappadocia Balloons", "Pamukkale Terraces"),
+  "Albania": S("village", "coast", "Berat Old Town", "Albanian Riviera", "Gjirokastër Castle"),
+  "Croatia": S("fortress", "coast", "Dubrovnik Walls", "Plitvice Lakes", "Dalmatian Coast"),
+  "Switzerland": S("mountain", "alpine", "Matterhorn", "Lauterbrunnen Valley", "Chapel Bridge"),
+  "Luxembourg": S("fortress", "forest", "Bock Casemates", "Old Quarter", "Moselle Valley"),
+  "Belgium": S("village", "urban", "Grand Place", "Bruges Canals", "Atomium"),
+  "Netherlands": S("windmill", "coast", "Kinderdijk Windmills", "Amsterdam Canals", "Tulip Fields"),
+  "Portugal": S("tower", "coast", "Belém Tower", "Algarve Coast", "Sintra Palaces"),
+  "Spain": S("cathedral", "coast", "Sagrada Família", "Alhambra", "Costa Brava"),
+  "Ireland": S("cliff", "coast", "Cliffs of Moher", "Giant's Causeway", "Dublin Castle"),
+  "New Caledonia": S("island", "island", "Isle of Pines", "Lagoon", "Coral Reef"),
+  "Solomon Islands": S("island", "island", "Marovo Lagoon", "World War II Wrecks", "Tropical Rainforest"),
+  "New Zealand": S("fjord", "alpine", "Milford Sound", "Aoraki / Mount Cook", "Hobbiton"),
+  "Australia": S("opera", "coast", "Sydney Opera House", "Uluru", "Great Barrier Reef"),
+  "Sri Lanka": S("rock", "tropical", "Sigiriya Rock Fortress", "Nine Arch Bridge", "Tea Country"),
+  "China": S("wall", "alpine", "Great Wall", "Forbidden City", "Zhangjiajie Peaks"),
+  "Taiwan": S("tower", "tropical", "Taipei 101", "Taroko Gorge", "Sun Moon Lake"),
+  "Italy": S("colosseum", "coast", "Colosseum", "Venice Canals", "Amalfi Coast"),
+  "Denmark": S("village", "coast", "Nyhavn", "Rosenborg Castle", "Little Mermaid"),
+  "United Kingdom": S("bridge", "urban", "Tower Bridge", "Big Ben", "Scottish Highlands"),
+  "Iceland": S("waterfall", "arctic", "Skógafoss", "Reynisfjara", "Kirkjufell"),
+  "Azerbaijan": S("tower", "arid" as Terrain, "Flame Towers", "Gobustan Mud Volcanoes", "Baku Old City"),
+  "Georgia": S("church", "alpine", "Gergeti Trinity Church", "Caucasus Mountains", "Tbilisi Old Town"),
+  "Philippines": S("hills", "tropical", "Chocolate Hills", "Banaue Rice Terraces", "Palawan Lagoons"),
+  "Malaysia": S("tower", "tropical", "Petronas Towers", "Batu Caves", "Langkawi Coast"),
+  "Brunei": S("mosque", "tropical", "Omar Ali Saifuddien Mosque", "Kampong Ayer", "Ulu Temburong"),
+  "Slovenia": S("lake", "alpine", "Lake Bled", "Ljubljana Castle", "Julian Alps"),
+  "Finland": S("cathedral", "arctic", "Helsinki Cathedral", "Lapland Forest", "Saimaa Lakes"),
+  "Slovakia": S("castle", "alpine", "Bratislava Castle", "High Tatras", "Spiš Castle"),
+  "Czechia": S("castle", "urban", "Prague Castle", "Charles Bridge", "Old Town Square"),
+  "Eritrea": S("village", "coast", "Asmara Art Deco", "Dahlak Archipelago", "Red Sea Coast"),
+  "Japan": S("mountain", "alpine", "Mount Fuji", "Kyoto Pagoda", "Arashiyama Bamboo Grove"),
+  "Paraguay": S("dam", "river", "Itaipú Dam", "Jesuit Missions", "Ybycuí Forest"),
+  "Yemen": S("village", "desert", "Old Sana'a", "Socotra Dragon Trees", "Shibam"),
+  "Saudi Arabia": S("rock", "desert", "AlUla Elephant Rock", "Hegra Tombs", "Red Sea Coast"),
+  "Antarctica": S("glacier", "arctic", "Iceberg Coast", "Penguin Colony", "Glacier Mountains"),
+  "Northern Cyprus": S("harbor", "coast", "Kyrenia Harbour", "Bellapais Abbey", "Golden Beach"),
+  "Cyprus": S("beach", "coast", "Petra tou Romiou", "Paphos Mosaics", "Troodos Mountains"),
+  "Morocco": S("kasbah", "desert", "Aït Benhaddou", "Chefchaouen", "Sahara Dunes"),
+  "Egypt": S("pyramid", "desert", "Pyramids of Giza", "Nile River", "Abu Simbel"),
+  "Libya": S("ruins", "desert", "Leptis Magna", "Sahara Oasis", "Tripoli Old City"),
+  "Ethiopia": S("church", "highlands", "Lalibela Rock Churches", "Simien Mountains", "Danakil Depression"),
+  "Djibouti": S("saltlake", "desert", "Lake Assal", "Lac Abbé", "Gulf of Tadjoura"),
+  "Somaliland": S("cliff", "arid" as Terrain, "Laas Geel", "Berbera Coast", "Cal Madow"),
+  "Uganda": S("forest", "rainforest", "Bwindi Forest", "Murchison Falls", "Rwenzori Mountains"),
+  "Rwanda": S("volcano", "rainforest", "Volcanoes National Park", "Lake Kivu", "Nyungwe Forest"),
+  "Bosnia and Herzegovina": S("bridge", "alpine", "Stari Most", "Sarajevo Old Town", "Kravica Falls"),
+  "North Macedonia": S("lake", "alpine", "Lake Ohrid", "Matka Canyon", "Skopje Stone Bridge"),
+  "Republic of Serbia": S("fortress", "river", "Belgrade Fortress", "Tara National Park", "Novi Sad"),
+  "Montenegro": S("bay", "coast", "Bay of Kotor", "Durmitor Peaks", "Sveti Stefan"),
+  "Kosovo": S("village", "alpine", "Prizren Old Town", "Rugova Canyon", "Visoki Dečani"),
+  "Trinidad and Tobago": S("beach", "tropical", "Maracas Bay", "Pitch Lake", "Tobago Reef"),
+  "South Sudan": S("wetland", "savanna", "Sudd Wetlands", "Boma National Park", "White Nile"),
 };
 
-function mat(color: string, roughness = 0.9) { return new THREE.MeshStandardMaterial({ color, roughness }); }
-function addBox(parent: THREE.Group, x: number, y: number, z: number, w: number, h: number, d: number, color: string, rot = 0) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color)); mesh.position.set(x, y + h / 2, z); mesh.rotation.y = rot; mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
+const palettes: Record<Terrain, { sky: string; ground: string; base: string; water: string; hill: string; rock: string; foliage: string; accent: string }> = {
+  tropical: { sky: "#dceef0", ground: "#e6d5ad", base: "#b9a582", water: "#73c6ca", hill: "#a8c49a", rock: "#a98c70", foliage: "#4f9876", accent: "#e8a17e" },
+  coast: { sky: "#deedf0", ground: "#e7d8bc", base: "#b8a68e", water: "#79c6d0", hill: "#a7bd9c", rock: "#9b9e91", foliage: "#6e967c", accent: "#e4a18c" },
+  alpine: { sky: "#e0edf3", ground: "#d9d9cd", base: "#a9ada5", water: "#82c6d4", hill: "#a9c0b0", rock: "#8d9b9c", foliage: "#668c78", accent: "#f1eee4" },
+  desert: { sky: "#f1e7d4", ground: "#e7cda2", base: "#b58d63", water: "#9cc9c5", hill: "#d6b27c", rock: "#a77d58", foliage: "#829b68", accent: "#c77e60" },
+  rainforest: { sky: "#dcece7", ground: "#b7c69d", base: "#887c61", water: "#70bdb5", hill: "#8eaf85", rock: "#7e8b71", foliage: "#4d886a", accent: "#e3b27b" },
+  savanna: { sky: "#f0e8d4", ground: "#dfc995", base: "#aa8b61", water: "#8cc4c4", hill: "#b4bd83", rock: "#a78b6c", foliage: "#82975e", accent: "#d58c68" },
+  arctic: { sky: "#e4f0f5", ground: "#e5e8e4", base: "#9caeb7", water: "#8fcbd8", hill: "#d2e0e1", rock: "#9aaeb5", foliage: "#7b9b91", accent: "#f6f6ef" },
+  urban: { sky: "#e2edf1", ground: "#e6dcc8", base: "#b7a78e", water: "#8bc6cf", hill: "#b5c5a9", rock: "#a99d8d", foliage: "#789777", accent: "#c88b7b" },
+  river: { sky: "#e0edf0", ground: "#d8d5bd", base: "#9f977f", water: "#75c2cf", hill: "#a9c19b", rock: "#a29378", foliage: "#719373", accent: "#d99a78" },
+  steppe: { sky: "#e9ebdf", ground: "#d9c99e", base: "#aa9877", water: "#8fc4c9", hill: "#b8bf93", rock: "#a88e6b", foliage: "#87986c", accent: "#d4a16f" },
+  highlands: { sky: "#e1edf0", ground: "#d7d8c7", base: "#a69c82", water: "#83c5ce", hill: "#a9bd9e", rock: "#8e9989", foliage: "#708f72", accent: "#dca17d" },
+  island: { sky: "#dceef1", ground: "#e8d6aa", base: "#bca27d", water: "#72c5ce", hill: "#a8c59a", rock: "#a98a69", foliage: "#4e9775", accent: "#e8a17e" },
+};
+
+function mat(color: string, roughness = 0.88, metalness = 0) {
+  return new THREE.MeshStandardMaterial({ color, roughness, metalness });
 }
-function addCone(parent: THREE.Group, x: number, y: number, z: number, r: number, h: number, color: string, segments = 7) {
-  const mesh = new THREE.Mesh(new THREE.ConeGeometry(r, h, segments), mat(color)); mesh.position.set(x, y + h / 2, z); mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
+function addBox(parent: THREE.Group, x: number, y: number, z: number, w: number, h: number, d: number, color: string, roughness = 0.88) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, roughness));
+  mesh.position.set(x, y + h / 2, z);
+  mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh);
+  return mesh;
 }
-function addCylinder(parent: THREE.Group, x: number, y: number, z: number, rt: number, rb: number, h: number, color: string, segments = 8) {
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, segments), mat(color)); mesh.position.set(x, y + h / 2, z); mesh.castShadow = true; parent.add(mesh); return mesh;
+function addCylinder(parent: THREE.Group, x: number, y: number, z: number, top: number, bottom: number, h: number, color: string, segments = 12) {
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, h, segments), mat(color));
+  mesh.position.set(x, y + h / 2, z);
+  mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh);
+  return mesh;
 }
-function addTree(parent: THREE.Group, x: number, z: number, green: string, scale = 1) {
-  addCylinder(parent, x, 0, z, .045 * scale, .07 * scale, .32 * scale, "#94775a", 6);
-  addCone(parent, x, .22 * scale, z, .23 * scale, .55 * scale, green, 7);
-  addCone(parent, x, .48 * scale, z, .17 * scale, .45 * scale, green, 7);
+function addCone(parent: THREE.Group, x: number, y: number, z: number, radius: number, height: number, color: string, segments = 8) {
+  const mesh = new THREE.Mesh(new THREE.ConeGeometry(radius, height, segments), mat(color));
+  mesh.position.set(x, y + height / 2, z);
+  mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh);
+  return mesh;
 }
-function addPagoda(parent: THREE.Group, x: number, z: number) {
-  const roof = "#647b78", wall = "#f1dfbd";
-  for (let i = 0; i < 4; i++) {
-    const y = i * .38; const width = 1.05 - i * .17;
-    addBox(parent, x, y, z, width * .62, .28, width * .62, wall);
-    const r = new THREE.Mesh(new THREE.ConeGeometry(width * .78, .24, 4), mat(roof)); r.position.set(x, y + .39, z); r.rotation.y = Math.PI / 4; r.scale.set(1, .45, 1); r.castShadow = true; parent.add(r);
+function addSphere(parent: THREE.Group, x: number, y: number, z: number, sx: number, sy: number, sz: number, color: string, roughness = 0.9) {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), mat(color, roughness));
+  mesh.position.set(x, y, z); mesh.scale.set(sx, sy, sz);
+  mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh);
+  return mesh;
+}
+function addBeam(parent: THREE.Group, start: THREE.Vector3, end: THREE.Vector3, radius: number, color: string) {
+  const direction = new THREE.Vector3().subVectors(end, start);
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, direction.length(), 7), mat(color, 0.72, 0.12));
+  mesh.position.copy(start).add(end).multiplyScalar(0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+  mesh.castShadow = true; parent.add(mesh); return mesh;
+}
+function addPine(parent: THREE.Group, x: number, z: number, scale: number, color: string) {
+  addCylinder(parent, x, 0, z, 0.045 * scale, 0.065 * scale, 0.34 * scale, "#92775c", 7);
+  addCone(parent, x, 0.18 * scale, z, 0.24 * scale, 0.48 * scale, color, 7);
+  addCone(parent, x, 0.43 * scale, z, 0.18 * scale, 0.42 * scale, color, 7);
+}
+function addPalm(parent: THREE.Group, x: number, z: number, scale: number, foliage: string) {
+  const root = new THREE.Vector3(x, 0.05, z);
+  const crown = new THREE.Vector3(x + 0.12 * scale, 1.12 * scale, z);
+  addBeam(parent, root, crown, 0.075 * scale, "#987653");
+  addSphere(parent, crown.x, crown.y, crown.z, 0.13 * scale, 0.12 * scale, 0.13 * scale, "#8caa72");
+  for (let i = 0; i < 7; i++) {
+    const angle = i * Math.PI * 2 / 7;
+    const tip = new THREE.Vector3(crown.x + Math.cos(angle) * 0.72 * scale, crown.y - (i % 2) * 0.16 * scale, crown.z + Math.sin(angle) * 0.58 * scale);
+    addBeam(parent, crown, tip, 0.035 * scale, foliage);
+    addCone(parent, tip.x, tip.y - 0.12 * scale, tip.z, 0.10 * scale, 0.23 * scale, foliage, 5);
   }
-  addCylinder(parent, x, 1.55, z, .025, .035, .42, "#b88c54", 6);
 }
-function addEiffel(parent: THREE.Group, x: number, z: number) {
-  const iron = mat("#687b7b");
-  const baseY = .02, topY = 2.25;
-  const legs = [[-.48, -.38], [.48, -.38], [-.48, .38], [.48, .38]];
-  legs.forEach(([dx, dz]) => {
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(.035, .07, 2.15, 5), iron);
-    beam.position.set(x + dx * .45, 1.08, z + dz * .45); beam.rotation.z = dx < 0 ? -.22 : .22; beam.castShadow = true; parent.add(beam);
+function addHouse(parent: THREE.Group, x: number, z: number, scale: number, wall: string, roof: string) {
+  addBox(parent, x, 0, z, 0.62 * scale, 0.58 * scale, 0.55 * scale, wall);
+  const top = new THREE.Mesh(new THREE.ConeGeometry(0.48 * scale, 0.34 * scale, 4), mat(roof));
+  top.position.set(x, 0.74 * scale, z); top.rotation.y = Math.PI / 4; top.castShadow = true; parent.add(top);
+  addBox(parent, x, 0.16 * scale, z + 0.282 * scale, 0.13 * scale, 0.25 * scale, 0.018 * scale, "#7a7467");
+}
+function addCloud(parent: THREE.Group, x: number, y: number, z: number, scale: number) {
+  addSphere(parent, x, y, z, 0.5 * scale, 0.16 * scale, 0.24 * scale, "#fffdf5");
+  addSphere(parent, x + 0.32 * scale, y + 0.08 * scale, z, 0.34 * scale, 0.18 * scale, 0.22 * scale, "#fffdf5");
+  addSphere(parent, x - 0.3 * scale, y + 0.02 * scale, z, 0.28 * scale, 0.14 * scale, 0.2 * scale, "#fffdf5");
+}
+
+function buildEiffel(parent: THREE.Group, color: string) {
+  const top = new THREE.Vector3(0, 2.5, 0);
+  const feet = [[-0.78, -0.58], [0.78, -0.58], [-0.78, 0.58], [0.78, 0.58]];
+  feet.forEach(([x, z]) => addBeam(parent, new THREE.Vector3(x, 0.08, z), top, 0.055, color));
+  [0.48, 1.08, 1.62, 2.08].forEach((y, index) => {
+    const width = 0.72 - index * 0.14;
+    addBeam(parent, new THREE.Vector3(-width, y, -0.52 + index * 0.1), new THREE.Vector3(width, y, -0.52 + index * 0.1), 0.045, color);
+    addBeam(parent, new THREE.Vector3(-width, y, 0.52 - index * 0.1), new THREE.Vector3(width, y, 0.52 - index * 0.1), 0.045, color);
+    addBeam(parent, new THREE.Vector3(-width, y, -0.52 + index * 0.1), new THREE.Vector3(-width, y, 0.52 - index * 0.1), 0.04, color);
+    addBeam(parent, new THREE.Vector3(width, y, -0.52 + index * 0.1), new THREE.Vector3(width, y, 0.52 - index * 0.1), 0.04, color);
   });
-  addBox(parent, x, .62, z, .86, .08, .72, "#687b7b"); addBox(parent, x, 1.38, z, .48, .07, .42, "#687b7b");
-  addCylinder(parent, x, 1.72, z, .025, .055, .55, "#687b7b", 5); addCone(parent, x, 2.2, z, .055, .2, "#687b7b", 5);
-  // Cross braces make the silhouette read as a lattice tower.
-  for (let side = -1; side <= 1; side += 2) { const brace = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, 1.05, 4), iron); brace.position.set(x + side * .22, .85, z); brace.rotation.z = side * -.48; parent.add(brace); }
-  void baseY; void topY;
+  for (let side = -1; side <= 1; side += 2) {
+    addBeam(parent, new THREE.Vector3(side * 0.55, 0.55, -0.5), new THREE.Vector3(-side * 0.25, 1.12, -0.4), 0.028, color);
+    addBeam(parent, new THREE.Vector3(-side * 0.55, 0.55, 0.5), new THREE.Vector3(side * 0.25, 1.12, 0.4), 0.028, color);
+    addBeam(parent, new THREE.Vector3(side * 0.38, 1.2, -0.38), new THREE.Vector3(-side * 0.12, 1.72, -0.28), 0.025, color);
+  }
+  addBox(parent, 0, 0.02, 0, 1.9, 0.09, 1.45, "#d7c3a0");
+  addCone(parent, 0, 2.42, 0, 0.07, 0.25, color, 5);
 }
-function addTemple(parent: THREE.Group, x: number, z: number) {
-  for (let i = 0; i < 4; i++) addBox(parent, x, i * .22, z, 1.1 - i * .15, .22, .9 - i * .12, i % 2 ? "#c9a879" : "#b98f60");
-  addBox(parent, x, .9, z, .55, .2, .5, "#d8bd8c");
+function buildTower(parent: THREE.Group, palette: typeof palettes[Terrain]) {
+  addBox(parent, 0, 0, 0, 1.1, 0.18, 0.9, palette.rock);
+  const tiers = [
+    [0.94, 0.52, 0.76, 0.7], [0.72, 0.62, 0.6, 0.62], [0.52, 0.7, 0.42, 0.55],
+    [0.36, 0.78, 0.3, 0.48], [0.23, 0.62, 0.2, 0.38],
+  ];
+  tiers.forEach(([w, h, d, y], index) => {
+    addBox(parent, 0, y, 0, w, h, d, index % 2 ? "#a9b7b4" : "#6f8990");
+    addBox(parent, 0, y + h * 0.72, 0, w + 0.05, 0.035, d + 0.05, "#e5d7b7");
+  });
+  addCylinder(parent, 0, 3.45, 0, 0.025, 0.045, 0.42, "#6f8990", 8);
 }
-function addVolcano(parent: THREE.Group, x: number, z: number, color = "#8b947c") {
-  addCone(parent, x, 0, z, .95, 1.65, color, 8);
-  const crater = new THREE.Mesh(new THREE.CylinderGeometry(.2, .3, .08, 8), mat("#665e53")); crater.position.set(x, 1.57, z); parent.add(crater);
-  addCone(parent, x - .02, 1.35, z, .25, .2, "#e8e1d2", 8);
+function buildPagoda(parent: THREE.Group, roof: string, wall: string) {
+  for (let i = 0; i < 4; i++) {
+    const y = i * 0.48;
+    const width = 1.18 - i * 0.19;
+    addBox(parent, 0, y, 0, width * 0.62, 0.34, width * 0.62, wall);
+    const eave = new THREE.Mesh(new THREE.ConeGeometry(width * 0.88, 0.28, 4), mat(roof));
+    eave.position.set(0, y + 0.38, 0); eave.rotation.y = Math.PI / 4; eave.scale.y = 0.5; eave.castShadow = true; parent.add(eave);
+    addBox(parent, 0, y + 0.48, 0, width * 0.12, 0.1, width * 0.12, "#a77e56");
+  }
+  addCylinder(parent, 0, 2.25, 0, 0.025, 0.04, 0.55, "#b78e58", 7);
 }
-function addColosseum(parent: THREE.Group, x: number, z: number) {
-  const shell = new THREE.Mesh(new THREE.CylinderGeometry(.78, .85, .65, 12, 1, true), mat("#c9a879")); shell.position.set(x, .35, z); shell.castShadow = true; parent.add(shell);
-  const inner = new THREE.Mesh(new THREE.CylinderGeometry(.46, .52, .67, 12), mat("#9c805f")); inner.position.set(x, .35, z); parent.add(inner);
-  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; addBox(parent, x + Math.cos(a) * .77, .1, z + Math.sin(a) * .77, .12, .28, .12, "#ead6b2"); }
+function buildTemple(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0, 0, 1.7, 0.16, 1.35, palette.rock);
+  addBox(parent, 0, 0.16, 0, 1.3, 0.74, 1.02, "#d8bd91");
+  for (let x = -0.48; x <= 0.49; x += 0.32) {
+    addCylinder(parent, x, 0.2, 0.54, 0.055, 0.065, 0.68, "#f3e5c9", 10);
+    addCylinder(parent, x, 0.2, -0.54, 0.055, 0.065, 0.68, "#f3e5c9", 10);
+  }
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.12, 0.46, 4), mat("#b98962"));
+  roof.position.set(0, 1.1, 0); roof.rotation.y = Math.PI / 4; roof.scale.y = 0.55; roof.castShadow = true; parent.add(roof);
+  addBox(parent, 0, 0.05, 0.95, 1.45, 0.1, 0.42, "#c6a77c");
 }
-function addSantorini(parent: THREE.Group, x: number, z: number) {
-  addBox(parent, x, 0, z, .75, .8, .62, "#fff8e8"); addBox(parent, x + .42, 0, z - .15, .52, .55, .5, "#f7ead1");
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat("#6b9fb3")); dome.position.set(x, .8, z); parent.add(dome);
-  addBox(parent, x + .1, .45, z + .32, .13, .7, .08, "#8db5c0");
+function buildMountain(parent: THREE.Group, palette: typeof palettes[T]) {
+  addCone(parent, 0, 0, 0, 1.18, 2.35, palette.rock, 7);
+  addCone(parent, -0.82, 0, -0.24, 0.72, 1.42, palette.hill, 7);
+  addCone(parent, 0.88, 0, -0.28, 0.66, 1.25, palette.rock, 7);
+  addCone(parent, 0, 1.55, 0, 0.42, 0.82, palette.accent, 7);
+  addCone(parent, -0.82, 0.88, -0.24, 0.24, 0.48, "#f5f2e9", 7);
+}
+function buildVolcano(parent: THREE.Group, palette: typeof palettes[T]) {
+  addCone(parent, 0, 0, 0, 1.18, 1.95, palette.rock, 9);
+  addCylinder(parent, 0, 1.78, 0, 0.24, 0.35, 0.08, "#6b6258", 10);
+  addCone(parent, -0.05, 1.82, 0, 0.18, 0.16, "#d6b69b", 8);
+  addCloud(parent, 0.22, 2.25, 0, 0.5);
+  addCloud(parent, 0.42, 2.55, -0.02, 0.35);
+}
+function buildPyramid(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0, 0, 2.15, 0.12, 1.85, "#c69e70");
+  const pyramid = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.95, 4), mat("#d8b77e"));
+  pyramid.position.set(0, 1.08, 0); pyramid.rotation.y = Math.PI / 4; pyramid.castShadow = true; parent.add(pyramid);
+  addBox(parent, 0.34, 0.04, 0.94, 0.28, 0.34, 0.05, "#8e7358");
+}
+function buildDome(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0, 0, 1.8, 0.92, 1.3, "#e9dfca");
+  for (let x = -0.62; x <= 0.63; x += 0.42) addBox(parent, x, 0.15, 0.67, 0.16, 0.46, 0.035, "#7899a2");
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.58, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), mat("#8baab1"));
+  dome.position.set(0, 0.92, 0); dome.castShadow = true; parent.add(dome);
+  addCylinder(parent, 0, 1.48, 0, 0.025, 0.035, 0.16, "#c6a36f", 8);
+  void palette;
+}
+function buildMosque(parent: THREE.Group, palette: typeof palettes[T]) {
+  buildDome(parent, palette);
+  [-0.82, 0.82].forEach(x => {
+    addCylinder(parent, x, 0, 0.18, 0.09, 0.14, 1.75, "#e9dfca", 10);
+    addCone(parent, x, 1.72, 0.18, 0.16, 0.34, "#7396a0", 8);
+    addBox(parent, x, 0.65, 0.18, 0.24, 0.05, 0.24, "#d3bd99");
+  });
+}
+function buildCastle(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0, 0, 1.65, 1.15, 1.2, "#d7c4a5");
+  addBox(parent, 0, 1.05, 0, 1.9, 0.16, 1.4, "#b79a76");
+  [[-0.72, -0.52], [0.72, -0.52], [-0.72, 0.52], [0.72, 0.52]].forEach(([x, z]) => {
+    addCylinder(parent, x, 0.55, z, 0.16, 0.2, 1.0, "#d9c7aa", 10);
+    addCone(parent, x, 1.48, z, 0.25, 0.48, palette.accent, 8);
+  });
+  addBox(parent, 0, 0, 0.64, 0.32, 0.66, 0.06, "#7b7c78");
+}
+function buildBridge(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0.88, 0, 2.7, 0.14, 0.35, "#d8c5a7");
+  [-1.05, 1.05].forEach(x => {
+    addBox(parent, x, 0.92, 0, 0.16, 0.86, 0.18, "#9b9b8c");
+    addCone(parent, x, 1.72, 0, 0.15, 0.25, palette.accent, 4);
+  });
+  const arch1 = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.075, 8, 24, Math.PI), mat("#b5a28a"));
+  arch1.position.set(0, 0.16, 0.02); arch1.castShadow = true; parent.add(arch1);
+  addBeam(parent, new THREE.Vector3(-1.3, 0.95, 0), new THREE.Vector3(-0.7, 1.6, 0), 0.025, "#8a9896");
+  addBeam(parent, new THREE.Vector3(1.3, 0.95, 0), new THREE.Vector3(0.7, 1.6, 0), 0.025, "#8a9896");
+  void palette;
+}
+function buildBeach(parent: THREE.Group, palette: typeof palettes[T]) {
+  addPalm(parent, -0.7, 0.1, 1.0, palette.foliage);
+  addPalm(parent, 0.9, -0.35, 0.76, palette.foliage);
+  addBox(parent, -0.1, 0.05, 0.72, 0.9, 0.12, 0.42, "#e9d6ad");
+  addCone(parent, -0.1, 0.18, 0.72, 0.68, 0.34, "#d6a27c", 5);
+  addSphere(parent, 1.55, 0.22, 0.72, 0.48, 0.1, 0.25, palette.water, 0.35);
+}
+function buildWaterfall(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0.2, -0.12, 1.75, 1.28, 0.68, palette.rock);
+  addBox(parent, 0.35, 0.28, 0.25, 0.42, 1.1, 0.08, palette.water, 0.35);
+  addBox(parent, 0.35, 0.05, 0.8, 1.4, 0.14, 0.7, palette.water, 0.35);
+  addSphere(parent, -0.8, 0.22, 0.58, 0.38, 0.13, 0.3, palette.water, 0.3);
+  addPine(parent, -0.92, -0.55, 0.75, palette.foliage);
+  addPine(parent, 1.02, -0.55, 0.62, palette.foliage);
+}
+function buildOpera(parent: THREE.Group) {
+  addBox(parent, 0, 0, 0, 2.2, 0.28, 1.45, "#fff9e9");
+  for (let i = 0; i < 3; i++) {
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.92 - i * 0.13, 24, 16, 0, Math.PI * 1.1, 0, Math.PI / 2), mat("#fffaf0", 0.62));
+    shell.position.set(-0.52 + i * 0.48, 0.2, -0.1 + i * 0.16);
+    shell.rotation.z = -0.18 + i * 0.12; shell.scale.set(1.05, 0.72, 0.65); shell.castShadow = true; parent.add(shell);
+  }
+}
+function buildStatue(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0, 0, 1.05, 0.42, 0.92, "#c4b092");
+  addBox(parent, 0, 0.42, 0, 0.74, 1.1, 0.64, "#8b9b91");
+  addCylinder(parent, 0, 1.48, 0, 0.2, 0.22, 0.38, "#88a096", 10);
+  addSphere(parent, 0, 2.02, 0, 0.22, 0.25, 0.22, "#91a69a");
+  addBeam(parent, new THREE.Vector3(-0.08, 1.45, 0), new THREE.Vector3(-0.68, 1.92, 0), 0.09, "#91a69a");
+  addBeam(parent, new THREE.Vector3(0.08, 1.45, 0), new THREE.Vector3(0.64, 1.8, 0), 0.09, "#91a69a");
+  addCone(parent, 0.67, 1.73, 0, 0.08, 0.28, palette.accent, 5);
+}
+function buildWindmill(parent: THREE.Group, palette: typeof palettes[T]) {
+  addCylinder(parent, 0, 0, 0, 0.28, 0.46, 1.38, "#e7d8bc", 8);
+  addCone(parent, 0, 1.32, 0, 0.32, 0.34, "#a96f5c", 8);
+  for (let i = 0; i < 4; i++) {
+    const angle = i * Math.PI / 2 + Math.PI / 4;
+    const end = new THREE.Vector3(Math.cos(angle) * 0.95, 1.52 + Math.sin(angle) * 0.95, 0.08);
+    addBeam(parent, new THREE.Vector3(0, 1.52, 0.08), end, 0.055, "#f5edda");
+  }
+  addSphere(parent, 0, 1.52, 0.08, 0.12, 0.12, 0.12, palette.accent);
+}
+function buildCliff(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, -0.55, 0, -0.1, 0.95, 1.7, 1.0, palette.rock);
+  addBox(parent, 0.38, 0, -0.05, 0.78, 1.05, 0.9, palette.hill);
+  addBox(parent, 0.6, 0.03, 0.72, 1.5, 0.13, 0.58, palette.water, 0.35);
+  addPine(parent, -0.95, 0.68, 0.6, palette.foliage);
+}
+function buildRuins(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0, 0, 1.9, 0.15, 1.25, palette.rock);
+  for (let x = -0.68; x <= 0.69; x += 0.45) {
+    addCylinder(parent, x, 0.15, 0.42, 0.09, 0.11, 1.05, "#e6d7b8", 12);
+    addCylinder(parent, x, 0.15, -0.42, 0.09, 0.11, 1.05, "#e6d7b8", 12);
+  }
+  addBox(parent, 0, 1.17, 0, 1.95, 0.18, 1.22, "#c9b18c");
+  addCone(parent, 0, 1.32, 0, 1.08, 0.32, "#c9b18c", 4);
+  void palette;
+}
+function buildForest(parent: THREE.Group, palette: typeof palettes[T]) {
+  [[-0.8, -0.2, 0.9], [0, -0.42, 1.1], [0.82, -0.12, 0.78], [-0.45, 0.65, 0.68], [0.7, 0.65, 0.72]].forEach(([x, z, s]) => addPine(parent, x, z, s, palette.foliage));
+  addBox(parent, 0, 0, 0.92, 0.58, 0.46, 0.48, "#b88e68");
+}
+function buildDam(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0.18, 0, 2.3, 1.05, 0.34, "#c9c7b6");
+  addBox(parent, 0, 0.08, -0.55, 2.65, 0.1, 0.88, palette.water, 0.32);
+  addBox(parent, 0, 0.06, 0.65, 2.7, 0.12, 0.72, palette.water, 0.32);
+  for (let x = -0.8; x <= 0.81; x += 0.8) addBox(parent, x, 0.3, 0.2, 0.12, 0.68, 0.1, "#e9e4d6");
+}
+function buildLake(parent: THREE.Group, palette: typeof palettes[T]) {
+  addSphere(parent, 0, 0.08, 0.28, 1.55, 0.12, 1.0, palette.water, 0.3);
+  addCone(parent, -0.85, 0.08, -0.7, 0.72, 1.38, palette.rock, 7);
+  addCone(parent, 0.72, 0.08, -0.82, 0.86, 1.62, palette.hill, 7);
+  addHouse(parent, 0.95, 0.58, 0.75, "#e8dfcb", "#8a9b91");
+}
+function buildHarbor(parent: THREE.Group, palette: typeof palettes[T]) {
+  addCylinder(parent, -0.55, 0, -0.1, 0.2, 0.31, 1.5, "#f3e9d4", 10);
+  addCylinder(parent, -0.55, 1.45, -0.1, 0.22, 0.22, 0.16, "#d68d72", 10);
+  addCone(parent, -0.55, 1.58, -0.1, 0.28, 0.32, "#657e87", 8);
+  addBox(parent, 0.95, 0.08, 0.42, 1.05, 0.16, 0.32, "#a8795b");
+  addCone(parent, 0.95, 0.23, 0.42, 0.38, 0.72, "#f8f0df", 3);
+  addSphere(parent, 0.15, 0.09, 0.88, 1.35, 0.08, 0.35, palette.water, 0.3);
+}
+function buildChurch(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0, 0, 1.35, 1.05, 0.95, "#e8dfca");
+  addBox(parent, 0, 1.0, 0, 1.55, 0.18, 1.08, "#b6a28a");
+  addCone(parent, 0, 1.14, 0, 0.84, 0.65, "#8b9e9c", 4);
+  addCylinder(parent, -0.55, 0, 0.1, 0.1, 0.14, 1.65, "#e7deca", 8);
+  addCone(parent, -0.55, 1.62, 0.1, 0.18, 0.48, palette.accent, 4);
+  addBox(parent, 0, 0.22, 0.49, 0.2, 0.46, 0.04, "#7c9aa0");
+}
+function buildVillage(parent: THREE.Group, palette: typeof palettes[T]) {
+  addHouse(parent, -0.72, 0.1, 1.05, "#f0e0c6", palette.accent);
+  addHouse(parent, 0.12, -0.38, 0.84, "#e7d4b8", "#8d9c91");
+  addHouse(parent, 0.92, 0.35, 0.76, "#f2e7d3", "#b97968");
+  addPine(parent, -1.12, -0.72, 0.56, palette.foliage);
+}
+function buildArch(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0, 0, 1.8, 0.18, 0.62, palette.rock);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.16, 10, 28, Math.PI), mat("#d6c09b"));
+  ring.position.set(0, 0.82, 0); ring.castShadow = true; parent.add(ring);
+  addBox(parent, -0.72, 0, 0, 0.32, 0.85, 0.42, "#d6c09b");
+  addBox(parent, 0.72, 0, 0, 0.32, 0.85, 0.42, "#d6c09b");
+  void palette;
+}
+function buildMonument(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0, 0, 1.15, 0.22, 1.0, palette.rock);
+  addBox(parent, 0, 0.22, 0, 0.62, 1.65, 0.58, "#c9b18d");
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.44, 0.8, 4), mat("#d7c09b"));
+  tip.position.set(0, 1.95, 0); tip.rotation.y = Math.PI / 4; tip.castShadow = true; parent.add(tip);
+}
+function buildSaltflat(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, -0.72, 0.05, 0.05, 1.1, 0.035, 1.1, "#d7e4df", 0.22);
+  addBox(parent, 0.58, 0.05, -0.18, 1.25, 0.035, 0.82, "#e7e9de", 0.2);
+  addSphere(parent, 0, 0.08, 0.92, 1.4, 0.045, 0.38, palette.water, 0.18);
+  addCone(parent, -1.25, 0.05, -0.7, 0.58, 0.82, palette.rock, 7);
+  addCone(parent, 1.25, 0.05, -0.82, 0.48, 0.7, palette.hill, 7);
+}
+function buildCanyon(parent: THREE.Group, palette: typeof palettes[T]) {
+  for (let i = 0; i < 5; i++) {
+    const x = -1.15 + i * 0.58;
+    addBox(parent, x, 0, -0.18 + (i % 2) * 0.22, 0.62, 1.1 + (i % 3) * 0.35, 0.9, i % 2 ? palette.rock : palette.hill);
+  }
+  addBox(parent, 0, 0.05, 0.72, 2.3, 0.08, 0.42, palette.water, 0.32);
+}
+function buildCrater(parent: THREE.Group, palette: typeof palettes[T]) {
+  addCone(parent, 0, 0, 0, 1.25, 1.5, palette.rock, 9);
+  addCylinder(parent, 0, 1.35, 0, 0.34, 0.46, 0.08, "#5f625c", 12);
+  addSphere(parent, 0.18, 1.63, 0, 0.38, 0.18, 0.34, "#e7c9a3");
+}
+function buildReef(parent: THREE.Group, palette: typeof palettes[T]) {
+  addSphere(parent, 0, 0.08, 0.25, 1.5, 0.1, 0.95, palette.water, 0.25);
+  for (let i = 0; i < 7; i++) {
+    const x = -1.1 + (i % 4) * 0.68;
+    const z = -0.55 + Math.floor(i / 4) * 0.75;
+    addCylinder(parent, x, 0.08, z, 0.09, 0.13, 0.36 + (i % 3) * 0.14, i % 2 ? "#e49a85" : "#d5a36e", 7);
+    addSphere(parent, x, 0.38 + (i % 3) * 0.1, z, 0.18, 0.14, 0.16, i % 2 ? "#e6b0a1" : "#e1c78d");
+  }
+}
+function buildHills(parent: THREE.Group, palette: typeof palettes[T]) {
+  addSphere(parent, -0.8, 0.42, -0.25, 1.15, 0.72, 0.9, palette.hill);
+  addSphere(parent, 0.8, 0.3, 0.25, 0.95, 0.55, 0.82, "#a6c29a");
+  addSphere(parent, 0.1, 0.15, 0.92, 0.65, 0.3, 0.55, palette.foliage);
+}
+function buildFjord(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, -1.05, 0.05, -0.1, 0.82, 2.0, 1.1, palette.rock);
+  addBox(parent, 1.0, 0.05, -0.1, 0.82, 1.72, 1.1, palette.hill);
+  addBox(parent, 0, 0.05, 0.75, 1.4, 0.08, 1.25, palette.water, 0.28);
+  addCone(parent, -1.05, 1.45, -0.1, 0.45, 0.75, "#f5f3ec", 7);
+  addCone(parent, 1.0, 1.18, -0.1, 0.38, 0.65, "#f5f3ec", 7);
+}
+function buildParliament(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0, 0, 2.15, 0.85, 1.0, "#e8dfcb");
+  addBox(parent, 0, 0.82, 0, 2.3, 0.14, 1.12, "#c7b294");
+  for (let x = -0.78; x <= 0.79; x += 0.38) addCylinder(parent, x, 0.1, 0.54, 0.045, 0.055, 0.68, "#f5eddb", 10);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.48, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat("#8da7a6"));
+  dome.position.set(0, 0.96, 0); dome.castShadow = true; parent.add(dome);
+  addCone(parent, 0, 1.42, 0, 0.08, 0.22, palette.accent, 6);
+}
+function buildWetland(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0.04, 0.42, 2.4, 0.08, 1.5, palette.water, 0.28);
+  for (let i = 0; i < 9; i++) {
+    const x = -1.1 + (i % 5) * 0.52, z = -0.45 + Math.floor(i / 5) * 0.75;
+    addBeam(parent, new THREE.Vector3(x, 0.08, z), new THREE.Vector3(x + 0.06, 0.7 + (i % 3) * 0.1, z), 0.025, palette.foliage);
+    addSphere(parent, x + 0.06, 0.72 + (i % 3) * 0.1, z, 0.08, 0.06, 0.08, "#d0b57e");
+  }
+}
+function buildRock(parent: THREE.Group, palette: typeof palettes[T]) {
+  addSphere(parent, -0.2, 0.85, 0, 0.9, 1.15, 0.8, palette.rock);
+  addSphere(parent, 0.82, 0.5, -0.25, 0.55, 0.72, 0.62, palette.hill);
+  addSphere(parent, -1.0, 0.32, 0.5, 0.46, 0.5, 0.42, "#b8a080");
+}
+function buildSafari(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBeam(parent, new THREE.Vector3(-0.8, 0, -0.25), new THREE.Vector3(-0.72, 1.55, -0.25), 0.11, "#8b7655");
+  addBeam(parent, new THREE.Vector3(-0.72, 1.25, -0.25), new THREE.Vector3(-1.2, 1.62, -0.25), 0.06, "#8b7655");
+  addSphere(parent, -0.72, 1.68, -0.25, 0.65, 0.18, 0.58, "#6d8657");
+  addSphere(parent, 0.7, 0.35, 0.2, 0.48, 0.3, 0.35, "#d0a36f");
+  addBeam(parent, new THREE.Vector3(0.8, 0.42, 0.2), new THREE.Vector3(1.02, 0.92, 0.2), 0.07, "#d0a36f");
+  addSphere(parent, 1.04, 0.98, 0.2, 0.15, 0.13, 0.14, "#d0a36f");
+  void palette;
+}
+function buildCanal(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0.03, 0.25, 2.7, 0.08, 1.35, palette.water, 0.25);
+  addHouse(parent, -1.0, -0.58, 0.72, "#e7d6bd", "#b77c6c");
+  addHouse(parent, 0.92, -0.58, 0.72, "#e9dfcb", "#6f8e91");
+  const bridge = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.07, 8, 20, Math.PI), mat("#e8d7b8"));
+  bridge.position.set(0, 0.2, 0.08); parent.add(bridge);
+}
+function buildMangrove(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0.04, 0.25, 2.45, 0.08, 1.45, palette.water, 0.28);
+  for (let i = 0; i < 5; i++) {
+    const x = -1.0 + i * 0.5;
+    addCylinder(parent, x, 0.08, -0.15, 0.09, 0.12, 0.8, "#8d7658", 7);
+    for (let j = -1; j <= 1; j++) addBeam(parent, new THREE.Vector3(x, 0.12, -0.15), new THREE.Vector3(x + j * 0.25, 0.02, 0.45), 0.025, "#8d7658");
+    addSphere(parent, x, 0.9, -0.15, 0.35, 0.3, 0.32, palette.foliage);
+  }
+}
+function buildGlacier(parent: THREE.Group, palette: typeof palettes[T]) {
+  addCone(parent, -0.62, 0, -0.12, 0.78, 1.9, "#c4d9df", 6);
+  addCone(parent, 0.5, 0, -0.28, 0.9, 2.15, "#dce9e9", 6);
+  addCone(parent, 0.1, 1.45, -0.25, 0.36, 0.65, "#fffdf7", 6);
+  addBox(parent, 0, 0.06, 0.82, 2.35, 0.08, 0.72, palette.water, 0.2);
+}
+function buildBaobab(parent: THREE.Group, palette: typeof palettes[T]) {
+  addCylinder(parent, 0, 0, 0, 0.34, 0.5, 1.5, "#9a7758", 9);
+  addSphere(parent, 0, 1.7, 0, 1.05, 0.52, 0.95, palette.foliage);
+  for (let i = 0; i < 5; i++) addSphere(parent, -0.8 + i * 0.38, 1.82 + (i % 2) * 0.12, 0.08, 0.42, 0.35, 0.4, palette.foliage);
+}
+function buildCave(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0, -0.1, 2.25, 1.45, 0.75, palette.rock);
+  const opening = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.16, 10, 24, Math.PI), mat("#4e554e"));
+  opening.position.set(0, 0.18, 0.32); opening.scale.set(1.25, 1.15, 1); parent.add(opening);
+  addBox(parent, 0, 0.02, 0.32, 1.0, 0.24, 0.12, "#4e554e");
+  addPine(parent, -1.15, 0.65, 0.6, palette.foliage);
+}
+function buildZiggurat(parent: THREE.Group, palette: typeof palettes[T]) {
+  for (let i = 0; i < 5; i++) addBox(parent, 0, i * 0.3, 0, 1.9 - i * 0.28, 0.28, 1.5 - i * 0.22, i % 2 ? "#c49b70" : "#d5b184");
+  addBox(parent, 0, 1.5, 0, 0.48, 0.38, 0.42, palette.accent);
+}
+function buildKasbah(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0, 0, 1.65, 1.5, 1.2, "#c58e66");
+  addBox(parent, -0.68, 0, 0.12, 0.45, 1.0, 0.6, "#d19b70");
+  addBox(parent, 0.65, 0, -0.12, 0.48, 1.15, 0.55, "#b77f5d");
+  addBox(parent, 0, 1.45, 0, 1.8, 0.12, 1.35, "#d7ae7c");
+  addBox(parent, 0, 0.3, 0.62, 0.24, 0.55, 0.04, "#6d6258");
+  void palette;
+}
+function buildPalace(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0, 0, 2.1, 0.95, 1.35, "#f0e4cd");
+  addBox(parent, 0, 0.92, 0, 2.25, 0.15, 1.48, "#c8ae8d");
+  for (let x = -0.82; x <= 0.83; x += 0.82) {
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat("#91aeb1"));
+    dome.position.set(x, 1.08, 0); dome.castShadow = true; parent.add(dome);
+  }
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat("#8ba7aa"));
+  dome.position.set(0, 1.08, 0); dome.castShadow = true; parent.add(dome);
+  addCone(parent, 0, 1.6, 0, 0.08, 0.2, palette.accent, 6);
+}
+function buildGarden(parent: THREE.Group, palette: typeof palettes[T]) {
+  addBox(parent, 0, 0, 0, 1.55, 0.55, 1.1, "#e7ddc8");
+  addCone(parent, 0, 0.48, 0, 0.9, 0.42, "#8ba39a", 4);
+  for (let i = 0; i < 6; i++) addSphere(parent, -1.05 + (i % 3) * 1.05, 0.28, -0.65 + Math.floor(i / 3) * 1.25, 0.26, 0.22, 0.28, palette.foliage);
+}
+function buildYurt(parent: THREE.Group, palette: typeof palettes[T]) {
+  addCylinder(parent, 0, 0, 0, 0.76, 0.76, 0.72, "#e4d4b6", 24);
+  const roof = new THREE.Mesh(new THREE.SphereGeometry(0.76, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat("#b88b5f"));
+  roof.position.y = 0.72; roof.castShadow = true; parent.add(roof);
+  addBox(parent, 0, 0.12, 0.76, 0.28, 0.45, 0.04, "#8d7258");
+  addSphere(parent, 0, 0.08, 0, 1.0, 0.1, 0.9, palette.hill);
+}
+function buildLandmark(parent: THREE.Group, kind: LandmarkKind, palette: typeof palettes[T]) {
+  switch (kind) {
+    case "eiffel": buildEiffel(parent, "#647f83"); break;
+    case "tower": buildTower(parent, palette); break;
+    case "temple": buildTemple(parent, palette); break;
+    case "pagoda": buildPagoda(parent, "#647f83", "#eadcc0"); break;
+    case "mountain": buildMountain(parent, palette); break;
+    case "volcano": buildVolcano(parent, palette); break;
+    case "pyramid": buildPyramid(parent, palette); break;
+    case "dome": buildDome(parent, palette); break;
+    case "castle": case "fortress": buildCastle(parent, palette); break;
+    case "bridge": buildBridge(parent, palette); break;
+    case "beach": case "island": buildBeach(parent, palette); break;
+    case "waterfall": buildWaterfall(parent, palette); break;
+    case "mosque": buildMosque(parent, palette); break;
+    case "opera": buildOpera(parent); break;
+    case "statue": buildStatue(parent, palette); break;
+    case "windmill": buildWindmill(parent, palette); break;
+    case "cliff": buildCliff(parent, palette); break;
+    case "ruins": buildRuins(parent, palette); break;
+    case "forest": buildForest(parent, palette); break;
+    case "dam": buildDam(parent, palette); break;
+    case "lake": buildLake(parent, palette); break;
+    case "harbor": case "bay": buildHarbor(parent, palette); break;
+    case "church": case "cathedral": buildChurch(parent, palette); break;
+    case "village": buildVillage(parent, palette); break;
+    case "arch": buildArch(parent, palette); break;
+    case "monument": buildMonument(parent, palette); break;
+    case "saltflat": case "saltlake": buildSaltflat(parent, palette); break;
+    case "canyon": buildCanyon(parent, palette); break;
+    case "crater": buildCrater(parent, palette); break;
+    case "reef": buildReef(parent, palette); break;
+    case "hills": buildHills(parent, palette); break;
+    case "fjord": buildFjord(parent, palette); break;
+    case "parliament": buildParliament(parent, palette); break;
+    case "wetland": buildWetland(parent, palette); break;
+    case "rock": buildRock(parent, palette); break;
+    case "safari": buildSafari(parent, palette); break;
+    case "canal": buildCanal(parent, palette); break;
+    case "mangrove": buildMangrove(parent, palette); break;
+    case "glacier": buildGlacier(parent, palette); break;
+    case "baobab": buildBaobab(parent, palette); break;
+    case "cave": buildCave(parent, palette); break;
+    case "ziggurat": buildZiggurat(parent, palette); break;
+    case "kasbah": buildKasbah(parent, palette); break;
+    case "palace": buildPalace(parent, palette); break;
+    case "garden": buildGarden(parent, palette); break;
+    case "yurt": buildYurt(parent, palette); break;
+    default: buildMonument(parent, palette);
+  }
+}
+
+function makeIslandShape() {
+  const shape = new THREE.Shape();
+  shape.moveTo(-3.55, -1.1);
+  shape.bezierCurveTo(-3.8, -0.1, -3.1, 1.9, -1.55, 2.22);
+  shape.bezierCurveTo(-0.4, 2.55, 0.15, 2.08, 1.15, 2.28);
+  shape.bezierCurveTo(2.8, 2.5, 3.7, 1.15, 3.55, 0.1);
+  shape.bezierCurveTo(3.75, -1.35, 2.5, -2.2, 1.1, -2.18);
+  shape.bezierCurveTo(-0.2, -2.3, -1.2, -2.55, -2.3, -2.08);
+  shape.bezierCurveTo(-3.25, -1.85, -3.75, -1.5, -3.55, -1.1);
+  return shape;
+}
+function addPlatform(world: THREE.Group, palette: typeof palettes[T]) {
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(5.15, 64), new THREE.MeshStandardMaterial({ color: palette.water, roughness: 0.3, metalness: 0.05, transparent: true, opacity: 0.92 }));
+  sea.rotation.x = -Math.PI / 2; sea.position.y = -0.47; sea.receiveShadow = true; world.add(sea);
+
+  const shape = makeIslandShape();
+  const sides = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.34, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.08, bevelThickness: 0.08 }), mat(palette.base));
+  sides.rotation.x = -Math.PI / 2; sides.position.y = -0.34; sides.castShadow = true; sides.receiveShadow = true; world.add(sides);
+
+  const top = new THREE.Mesh(new THREE.ShapeGeometry(shape), mat(palette.ground));
+  top.rotation.x = -Math.PI / 2; top.position.y = 0.012; top.receiveShadow = true; world.add(top);
+
+  addSphere(world, -2.15, 0.22, -1.18, 1.18, 0.34, 0.78, palette.hill);
+  addSphere(world, 2.12, 0.2, 1.25, 1.22, 0.32, 0.82, palette.hill);
+  addSphere(world, 2.35, 0.14, -1.5, 0.78, 0.22, 0.56, palette.foliage);
+}
+function addLandscape(world: THREE.Group, terrain: Terrain, palette: typeof palettes[T]) {
+  if (terrain === "tropical" || terrain === "island") {
+    addPalm(world, -2.55, 1.45, 0.8, palette.foliage);
+    addPalm(world, 2.65, -1.3, 0.7, palette.foliage);
+    addSphere(world, 0, 0.07, 2.12, 1.55, 0.055, 0.42, palette.water, 0.25);
+  } else if (terrain === "coast") {
+    addPine(world, -2.55, 1.5, 0.72, palette.foliage);
+    addHouse(world, 2.45, -1.3, 0.72, "#eee0c8", palette.accent);
+    addSphere(world, 0, 0.07, 2.12, 1.6, 0.05, 0.42, palette.water, 0.25);
+  } else if (terrain === "alpine" || terrain === "highlands") {
+    addPine(world, -2.7, 1.25, 0.9, palette.foliage);
+    addPine(world, 2.55, 1.42, 0.72, palette.foliage);
+    addPine(world, 2.8, -1.65, 0.58, palette.foliage);
+    addCone(world, -2.5, 0.08, -1.5, 0.72, 1.05, palette.rock, 7);
+  } else if (terrain === "desert") {
+    addSphere(world, -2.35, 0.18, 1.4, 1.45, 0.34, 0.72, palette.hill);
+    addSphere(world, 2.55, 0.15, -1.55, 1.25, 0.26, 0.72, "#d9b985");
+    addPalm(world, -2.55, -1.25, 0.52, palette.foliage);
+  } else if (terrain === "rainforest") {
+    addPine(world, -2.65, 1.25, 0.95, palette.foliage);
+    addPine(world, 2.6, 1.45, 0.88, palette.foliage);
+    addPine(world, 2.7, -1.6, 0.68, "#5f9875");
+    addSphere(world, -2.1, 0.18, -1.5, 1.15, 0.42, 0.75, palette.hill);
+  } else if (terrain === "savanna") {
+    addBeam(world, new THREE.Vector3(-2.65, 0.08, 1.2), new THREE.Vector3(-2.55, 1.2, 1.2), 0.08, "#967954");
+    addSphere(world, -2.55, 1.22, 1.2, 0.7, 0.16, 0.58, palette.foliage);
+    addSphere(world, 2.55, 0.16, -1.5, 1.12, 0.28, 0.75, palette.hill);
+  } else if (terrain === "arctic") {
+    addCone(world, -2.35, 0.06, -1.35, 0.85, 1.25, "#d4e2e4", 6);
+    addCone(world, 2.5, 0.05, -1.45, 0.72, 1.1, "#c3d9df", 6);
+    addSphere(world, 0, 0.08, 2.0, 1.6, 0.07, 0.48, palette.water, 0.2);
+  } else if (terrain === "urban") {
+    addHouse(world, -2.65, 1.35, 0.66, "#e9d9c0", "#a77b70");
+    addHouse(world, 2.6, -1.3, 0.65, "#e8e0cf", "#728b90");
+    addPine(world, -2.75, -1.45, 0.6, palette.foliage);
+  } else if (terrain === "river") {
+    addBox(world, 0, 0.05, 2.05, 3.4, 0.06, 0.5, palette.water, 0.28);
+    addPine(world, -2.65, -1.35, 0.62, palette.foliage);
+    addHouse(world, 2.55, -1.2, 0.64, "#e8dcc5", palette.accent);
+  } else if (terrain === "steppe") {
+    addSphere(world, -2.25, 0.16, 1.5, 1.5, 0.3, 0.8, palette.hill);
+    addSphere(world, 2.4, 0.18, -1.45, 1.3, 0.34, 0.8, "#c9bc92");
+    addPine(world, 2.7, 1.35, 0.55, palette.foliage);
+  }
+}
+
+export function getDestinationScene(country: string): DestinationSceneDefinition {
+  const normalized = country.trim();
+  const spec = countryScenes[normalized] || S("monument", "urban", normalized + " Heritage Landmark", "Local Landscape", "Cultural District");
+  const labels = spec.names.map((name, index) => ({
+    name,
+    region: index === 0 ? "SIGNATURE LANDMARK" : index === 1 ? "ICONIC LANDSCAPE" : "LOCAL HIGHLIGHT",
+    description: index === 0
+      ? "A miniature 3D scene inspired by " + name + " and its surrounding landscape."
+      : "A little scene from " + name + ", part of the " + normalized + " story.",
+  })) as [DestinationLandmark, DestinationLandmark, DestinationLandmark];
+  return { terrain: spec.terrain, landmarks: labels };
 }
 
 export default function DestinationScene3D({ country, onSelect }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<number | null>(null);
+  const sceneSpec = countryScenes[country.trim()] || S("monument", "urban", country + " Heritage Landmark", "Local Landscape", "Cultural District");
+
   useEffect(() => {
     if (!host.current) return;
     const el = host.current;
-    const palette = palettes[country] || { ground: "#d9d1b4", hill: "#a8bd98", water: "#8fc6d0", names: ["Old Town", "Landmark", "Landscape"] };
-    const scene = new THREE.Scene(); scene.background = new THREE.Color("#dcecf0");
-    const camera = new THREE.PerspectiveCamera(34, el.clientWidth / el.clientHeight, .1, 100); camera.position.set(7, 7, 9); camera.lookAt(0, .5, 0);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false }); renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); renderer.setSize(el.clientWidth, el.clientHeight); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25; el.appendChild(renderer.domElement);
-    scene.add(new THREE.HemisphereLight("#fff8e9", "#82958d", 2)); const sun = new THREE.DirectionalLight("#fff1d5", 3); sun.position.set(-5, 9, 6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); scene.add(sun);
-    const world = new THREE.Group(); scene.add(world);
-    // Floating square island with softened, layered terrain.
-    const base = new THREE.Mesh(new THREE.BoxGeometry(8, .48, 6.4), mat("#b9aa8e")); base.position.y = -.25; base.receiveShadow = true; base.castShadow = true; world.add(base);
-    const land = new THREE.Mesh(new THREE.BoxGeometry(7.85, .18, 6.25), mat(palette.ground)); land.position.y = .04; land.receiveShadow = true; world.add(land);
-    // River / sea inlet, winding across the miniature.
-    const water = new THREE.Mesh(new THREE.BoxGeometry(1.25, .035, 6.2), mat(palette.water, .35)); water.position.set(-2.55, .145, 0); water.rotation.y = -.22; world.add(water);
-    // rolling green hills
-    [[-2, -1.7, 1.4], [2.7, -1.7, 1.1], [2.5, 1.8, 1.25], [-1.6, 2, 1.0]].forEach(([x,z,s]) => { const hill = new THREE.Mesh(new THREE.SphereGeometry(s, 12, 8), mat(palette.hill)); hill.scale.y = .38; hill.position.set(x, .18, z); hill.castShadow = true; hill.receiveShadow = true; world.add(hill); });
-    for (let i = 0; i < 22; i++) { const x = -3.35 + (i % 8) * .9; const z = -2.55 + Math.floor(i / 8) * 1.65; if (Math.abs(x + 2.55) < .6) continue; addTree(world, x, z, i % 3 === 0 ? "#6e9877" : "#8eaa79", .7 + (i % 3) * .12); }
-    // A little bridge across the inlet.
-    addBox(world, -2.55, .28, -.7, 1.65, .11, .34, "#d8bd91");
-    // Country-specific signature landmarks, all built as actual 3D geometry.
-    if (country === "Japan") { addVolcano(world, -1.35, -1.2, "#87958d"); addPagoda(world, .9, .65); for (let i=0;i<5;i++) addBox(world, 2.25+(i%2)*.48, 0, -.9+Math.floor(i/2)*.48, .36, .45+(i%3)*.25, .36, "#d5c4ad"); }
-    else if (country === "Indonesia") { addTemple(world, -.8, .25); addVolcano(world, 1.7, -1.25, "#7c9278"); for (let i=0;i<4;i++) { addCylinder(world, 2.35+i*.35, 0, 1.45+(i%2)*.25, .025,.05,.7,"#8c6848",6); addCone(world, 2.35+i*.35, .5, 1.45+(i%2)*.25, .35,.5,"#3f8d68",7); } }
-    else if (country === "France") { addEiffel(world, -.8, -.25); for (let i=0;i<5;i++) { const x=1.1+(i%3)*.48, z=.65+Math.floor(i/3)*.55; addBox(world,x,0,z,.42,.4+(i%2)*.2,.42,"#e7d1b0"); addCone(world,x,.38+(i%2)*.2,z,.3,.22,"#b97865",4); } addVolcano(world, 2.4, -1.7, "#a7b1a3"); }
-    else if (country === "Italy") { addColosseum(world, -.85, -.25); for (let i=0;i<5;i++) addBox(world, 1.25+(i%3)*.45,0,.55+Math.floor(i/3)*.5,.38,.45+(i%2)*.2,.38,"#e5cba5"); }
-    else if (country === "Greece") { addBox(world,-.8,0,-.3,1.1,.65,.85,"#e9e1cf"); for(let i=0;i<5;i++) addCylinder(world,-1.2+i*.2,.12,-.3,.055,.07,.55,"#f8f0df",8); addSantorini(world,1.2,.5); }
-    else { addBox(world, -.8, 0, -.2, 1.1, .9, .9, "#e8d4b3"); addCone(world, 1.5, 0, .7, .85, 1.35, "#9eaa8a"); }
-    // Tiny roads and paths
-    const path = new THREE.Mesh(new THREE.BoxGeometry(5.7,.025,.12), mat("#f4e7ca")); path.position.set(.1,.16,1.9); path.rotation.y=-.18; world.add(path);
-    world.rotation.y = -.28; world.rotation.x = -.035;
-    let down = false, lastX = 0, lastY = 0;
-    const pointerDown = (e: PointerEvent) => { down=true; lastX=e.clientX; lastY=e.clientY; renderer.domElement.setPointerCapture(e.pointerId); };
-    const pointerMove = (e: PointerEvent) => { if(!down)return; world.rotation.y += (e.clientX-lastX)*.008; world.rotation.x = THREE.MathUtils.clamp(world.rotation.x+(e.clientY-lastY)*.004,-.25,.18); lastX=e.clientX; lastY=e.clientY; };
-    const pointerUp = () => { down=false; };
-    renderer.domElement.addEventListener("pointerdown",pointerDown); renderer.domElement.addEventListener("pointermove",pointerMove); renderer.domElement.addEventListener("pointerup",pointerUp); renderer.domElement.addEventListener("pointercancel",pointerUp);
-    let frame = 0; const animate = () => { frame=requestAnimationFrame(animate); if(!down) world.rotation.y += .00045; renderer.render(scene,camera); }; animate();
-    const resize = new ResizeObserver(() => { if(!el.clientWidth)return; camera.aspect=el.clientWidth/el.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(el.clientWidth,el.clientHeight); }); resize.observe(el);
-    return () => { cancelAnimationFrame(frame); resize.disconnect(); renderer.domElement.removeEventListener("pointerdown",pointerDown); renderer.domElement.removeEventListener("pointermove",pointerMove); renderer.domElement.removeEventListener("pointerup",pointerUp); renderer.domElement.removeEventListener("pointercancel",pointerUp); renderer.dispose(); scene.traverse(o=>{ if(o instanceof THREE.Mesh){o.geometry.dispose(); const m=o.material; if(Array.isArray(m))m.forEach(x=>x.dispose()); else m.dispose();}}); if(el.contains(renderer.domElement))el.removeChild(renderer.domElement); };
-  }, [country]);
-  const names = (palettes[country]?.names || ["Old Town", "Landmark", "Landscape"]);
-  return <div className="destination-scene-wrap">
-    <div ref={host} className="destination-scene-canvas" aria-label={`${country} interactive 3D miniature diorama`} />
-    <div className="scene-labels">{names.map((name, i)=><button key={name} className={active===i?"selected":""} onClick={()=>{setActive(i);onSelect(i);}}>{String(i+1).padStart(2,"0")} · {name}</button>)}</div>
-    <span className="scene-hint">Drag to rotate the miniature</span>
-  </div>;
+    const palette = palettes[sceneSpec.terrain];
+    const width = Math.max(1, el.clientWidth);
+    const height = Math.max(1, el.clientHeight);
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(palette.sky);
+    const camera = new THREE.PerspectiveCamera(37, width / height, 0.1, 80);
+    camera.position.set(8.8, 7.4, 10.8);
+    camera.lookAt(0, 0.72, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    renderer.setSize(width, height, false);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.domElement.style.display = "block";
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
+    renderer.domElement.style.touchAction = "none";
+    renderer.domElement.setAttribute("aria-label", "Drag to rotate the " + country + " 3D miniature");
+    renderer.domElement.setAttribute("role", "img");
+    el.appendChild(renderer.domElement);
+
+    const hemi = new THREE.HemisphereLight("#fffaf0", "#81928b", 2.25);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight("#fff1d9", 3.2);
+    sun.position.set(-5, 10, 7);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.camera.left = -7; sun.shadow.camera.right = 7;
+    sun.shadow.camera.top = 7; sun.shadow.camera.bottom = -7;
+    sun.shadow.bias = -0.00018;
+    scene.add(sun);
+    const fill = new THREE.DirectionalLight("#d8eaf2", 0.8);
+    fill.position.set(6, 4, -5);
+    scene.add(fill);
+
+    const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(0.38, 20, 14), new THREE.MeshBasicMaterial({ color: "#fff0c7" }));
+    sunDisc.position.set(-3.4, 3.55, -3.1);
+    scene.add(sunDisc);
+    addCloud(scene, 2.75, 3.35, -2.8, 0.8);
+    addCloud(scene, -2.4, 3.0, -3.3, 0.56);
+
+    const world = new THREE.Group();
+    scene.add(world);
+    addPlatform(world, palette);
+    addLandscape(world, sceneSpec.terrain, palette);
+
+    const hero = new THREE.Group();
+    hero.position.set(0.05, 0.12, -0.05);
+    hero.scale.setScalar(sceneSpec.kind === "mountain" || sceneSpec.kind === "glacier" || sceneSpec.kind === "fjord" ? 0.92 : 0.86);
+    world.add(hero);
+    buildLandmark(hero, sceneSpec.kind, palette);
+
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    let velocity = 0;
+    const pointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      dragging = true;
+      lastX = event.clientX;
+      lastY = event.clientY;
+      renderer.domElement.setPointerCapture(event.pointerId);
+    };
+    const pointerMove = (event: PointerEvent) => {
+      if (!dragging) return;
+      event.preventDefault();
+      const dx = event.clientX - lastX;
+      const dy = event.clientY - lastY;
+      world.rotation.y += dx * 0.007;
+      world.rotation.x = THREE.MathUtils.clamp(world.rotation.x + dy * 0.0035, -0.18, 0.16);
+      velocity = dx * 0.00018;
+      lastX = event.clientX;
+      lastY = event.clientY;
+    };
+    const pointerUp = (event: PointerEvent) => {
+      if (!dragging) return;
+      dragging = false;
+      try { renderer.domElement.releasePointerCapture(event.pointerId); } catch { /* Pointer capture may already be released. */ }
+    };
+    const pointerCancel = () => { dragging = false; velocity = 0; };
+    renderer.domElement.addEventListener("pointerdown", pointerDown);
+    renderer.domElement.addEventListener("pointermove", pointerMove);
+    renderer.domElement.addEventListener("pointerup", pointerUp);
+    renderer.domElement.addEventListener("pointercancel", pointerCancel);
+    renderer.domElement.addEventListener("lostpointercapture", pointerCancel);
+    renderer.domElement.addEventListener("contextmenu", event => event.preventDefault());
+
+    let frame = 0;
+    const animate = () => {
+      frame = requestAnimationFrame(animate);
+      if (!dragging) {
+        world.rotation.y += 0.00028 + velocity;
+        velocity *= 0.94;
+      }
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    const resize = new ResizeObserver(() => {
+      const nextWidth = Math.max(1, el.clientWidth);
+      const nextHeight = Math.max(1, el.clientHeight);
+      camera.aspect = nextWidth / nextHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(nextWidth, nextHeight, false);
+    });
+    resize.observe(el);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      renderer.domElement.removeEventListener("pointerdown", pointerDown);
+      renderer.domElement.removeEventListener("pointermove", pointerMove);
+      renderer.domElement.removeEventListener("pointerup", pointerUp);
+      renderer.domElement.removeEventListener("pointercancel", pointerCancel);
+      renderer.domElement.removeEventListener("lostpointercapture", pointerCancel);
+      renderer.dispose();
+      scene.traverse(object => {
+        if (object instanceof THREE.Mesh) {
+          object.geometry.dispose();
+          const material = object.material;
+          if (Array.isArray(material)) material.forEach(item => item.dispose());
+          else material.dispose();
+        }
+      });
+      if (el.contains(renderer.domElement)) el.removeChild(renderer.domElement);
+    };
+  }, [country, sceneSpec]);
+
+  const names = sceneSpec.names;
+  return (
+    <div className="destination-scene-wrap">
+      <div ref={host} className="destination-scene-canvas" aria-label={country + " interactive 3D miniature diorama"} />
+      <div className="scene-labels">
+        {names.map((name, index) => (
+          <button
+            key={name}
+            className={active === index ? "selected" : ""}
+            onClick={() => { setActive(index); onSelect(index); }}
+          >
+            {String(index + 1).padStart(2, "0")} · {name}
+          </button>
+        ))}
+      </div>
+      <span className="scene-hint">Drag to rotate · A miniature of {country}</span>
+    </div>
+  );
 }
