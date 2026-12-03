@@ -469,14 +469,16 @@ function Explore({ data, openScrapbook, embedded = false }: { data: AppData; ope
       <p className="drag-note">Drag to rotate · Pinch to zoom · Tap a country</p>
     </div>
     <div className="atlas-shortcuts">
-      <span>Zoom into a story</span>
+      <span>Explore featured miniatures</span>
       <div>
-        {visitedFeatures.slice(0, 6).map(feature => {
-          const name = featureName(feature);
+        {Array.from(new Set(["France", "Japan", "China", ...visitedFeatures.map(featureName)])).slice(0, 9).map(name => {
+          const feature = features.find(item => featureName(item) === name);
+          if (!feature) return null;
           const memory = countryMemoryFor(name, data, feature);
-          return <button key={name} onClick={() => focusCountry(name)}>{flagEmoji(memory?.code || "")} {name}</button>;
+          const code = memory?.code || countryMetadata[name]?.code || String(feature.properties.ISO_A2_EH || feature.properties.ISO_A2 || "");
+          return <button key={name} onClick={() => focusCountry(name)}>{flagEmoji(code)} {name}{!memory ? " · Wishlist" : ""}</button>;
         })}
-        {!visitedFeatures.length && <small>Add a past trip to light up your map.</small>}
+        {!features.length && <small>The miniatures will appear when the globe loads.</small>}
       </div>
     </div>
     <div className="atlas-summary">
