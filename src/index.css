@@ -1402,3 +1402,6 @@ h2 { font-size: 23px; }
 .single-page-canvas .hand-note{left:7%;top:66%;width:53%;font-size:clamp(11px,4cqw,16px);line-height:1.25;max-height:25%;overflow-y:auto;}
 .single-page-canvas .flower{right:7%;bottom:2%;font-size:clamp(25px,10cqw,44px);line-height:1;}
 .single-page-canvas .star-sticker{left:9%;bottom:1%;font-size:clamp(8px,2.5cqw,11px);padding:4px 9px;}
+
+/* Round all four corners of the single-page scrapbook sheet. */
+.scrapbook .single-page-paper { border-radius: 22px; }
