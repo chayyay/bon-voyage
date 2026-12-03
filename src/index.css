@@ -680,3 +680,10 @@ h2 { font-size: 23px; }
   .stamp { max-width: 150px; width: 100%; justify-self: center; }
   .stamp-large { max-width: none; }
 }
+
+
+/* Slightly warmer pink accent: keep coral from reading as red */
+:root {
+  --coral: #e58fa6;
+  --rose: #f3bfd0;
+}
