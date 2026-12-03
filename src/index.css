@@ -741,3 +741,183 @@ button, a, input, select, textarea {
     width: min(calc(100% - 20px), calc((100dvh - 235px) * .8));
   }
 }
+
+
+/* Bon Voyage UX refresh — four-tab navigation, clearer actions and mobile hierarchy */
+:root {
+  --cream: #fcfaf5;
+  --paper: #fffefa;
+  --blue: #79c9ee;
+  --turquoise: #72cfc3;
+}
+
+h2 { font-size: 23px; }
+.eyebrow { font-size: 11px; }
+.sub { font-size: 15px; }
+
+.home-top { margin: 9px 0 18px; }
+.home-top .sub { margin-top: 7px; }
+.create-trigger {
+  background: #e7f5fb;
+  color: #426b82;
+  border: 1px solid #cfe8f2;
+  box-shadow: 0 5px 16px #5f91a51c;
+}
+.quick-actions {
+  margin: 14px 0 26px;
+  gap: 12px;
+}
+.quick-actions button {
+  min-height: 104px;
+  padding: 14px;
+  border-radius: 19px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.quick-actions .quick-action-trip { background: #fbeaf0; border-color: #f3d6e0; }
+.quick-actions .quick-action-memory { background: #e6f4f8; border-color: #d0e8ef; }
+.quick-actions button > span {
+  width: 39px;
+  height: 39px;
+  background: #fffafc;
+  color: #a66d86;
+}
+.quick-actions .quick-action-memory > span { background: #fff; color: #4e8ca5; }
+.quick-actions b { font-size: 13px; line-height: 1.2; }
+.quick-actions small { font-size: 10px; line-height: 1.3; }
+.featured-section { margin-top: 25px; }
+.featured-hero { height: 224px; }
+.featured-hero .hero-copy h2 { font-size: 29px; max-width: 250px; }
+.section-title { margin: 23px 0 14px; }
+.section-title button, .section-title > span { font-size: 12px; }
+.trip-label b { font-size: 14px; }
+.trip-label small { font-size: 10px; line-height: 1.35; }
+.upcoming-strip p { font-size: 12px; }
+
+.bottom-nav {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  height: calc(76px + env(safe-area-inset-bottom));
+  padding: 7px 10px max(10px, env(safe-area-inset-bottom));
+}
+.bottom-nav > button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: #8f8580;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.bottom-nav > button span { font-size: 12px; }
+.bottom-nav button.active { color: #588da6; font-weight: 700; }
+.world-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 5px;
+  margin: 0 0 18px;
+  border: 1px solid #eee4da;
+  border-radius: 16px;
+  background: #fffefa;
+}
+.world-switch button {
+  min-height: 46px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #827873;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.world-switch button.active {
+  color: #426b82;
+  background: #e5f3f8;
+  box-shadow: 0 2px 8px #5f91a51a;
+}
+.world-embedded {
+  padding: 0 !important;
+  margin: 0;
+  background: transparent !important;
+  animation: none;
+}
+.world-embedded .explore-sub { margin-top: 0; }
+.my-world-screen > .page-header { margin-bottom: 18px; }
+
+@media (max-width: 699px) {
+  .bottom-nav {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    height: calc(76px + env(safe-area-inset-bottom));
+  }
+  .bottom-nav > button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px 2px;
+  }
+  .content {
+    padding-bottom: calc(104px + env(safe-area-inset-bottom));
+  }
+}
+
+
+/* Country-specific illustrated passport stamp collection */
+.stamp-pink { color: #9c5c76; background: #f8dce7; }
+.stamp-blue { color: #4f8198; background: #dceff6; }
+.stamp-green { color: #5d7953; background: #e3edd9; }
+.stamp-purple { color: #77619c; background: #e9e0f6; }
+.stamp-yellow { color: #94783e; background: #fbefc9; }
+.stamp-turquoise { color: #3f8178; background: #d9f0eb; }
+.stamp-coral { color: #a75e54; background: #f8e0d9; }
+.stamp-art { display: block; width: 64px; height: 48px; margin: 5px 0; overflow: visible; }
+.stamp-inner > span { font-size: 8px; letter-spacing: .7px; }
+.stamp-inner h3 { font-size: 13px; letter-spacing: .3px; }
+.stamp-inner small { font-size: 8px; }
+.stamp-large { width: 170px; height: 194px; }
+.stamp-large .stamp-art { width: 94px; height: 70px; margin: 8px 0; }
+.stamp-detail > p:last-child { font-size: 13px; line-height: 1.5; }
+.passport-summary span { font-size: 10px; }
+.passport-summary strong { font-size: 27px; }
+.passport-screen .section-title > span { font-size: 12px; color: #82766f; }
+
+.search input { font-size: 15px; }
+.pills button { font-size: 13px; min-height: 40px; }
+.trip-tile h3 { font-size: 15px; }
+.trip-tile p, .trip-tile small { font-size: 11px; }
+.profile-card > p { font-size: 12px; }
+.profile-card em { font-size: 15px; line-height: 1.5; }
+.level span { font-size: 11px; }
+.profile-stats span { font-size: 10px; }
+.collections b { font-size: 13px; }
+.collections small { font-size: 10px; }
+.country-top p { font-size: 10px; }
+.country-stats span { font-size: 10px; }
+.form-sheet label { font-size: 13px; }
+.form-sheet input, .form-sheet select, .form-sheet textarea { font-size: 15px; }
+.primary-button { font-size: 14px; }
+.memory-copy > span { font-size: 11px; }
+.memory-copy p { font-size: 13px; line-height: 1.45; }
+.memory-copy h3 { font-size: 18px; }
+.empty-state h3 { font-size: 20px; }
+.empty-state p { font-size: 14px; line-height: 1.45; }
+
+@media (max-width: 699px) {
+  .stamp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .stamp { max-width: 150px; width: 100%; justify-self: center; }
+  .stamp-large { max-width: none; }
+}
+
+
+/* Slightly warmer pink accent: keep coral from reading as red */
+:root {
+  --coral: #e58fa6;
+  --rose: #f3bfd0;
+}
