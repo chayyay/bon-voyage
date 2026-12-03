@@ -13,7 +13,7 @@ import {
   useAppData,
 } from "./store";
 
-type Tab = "home" | "trips" | "explore" | "passport" | "profile";
+type Tab = "home" | "trips" | "world" | "profile";
 type Modal = null | "create" | "trip" | "memory" | "place" | "collection" | "profile" | "story" | "scrapbookMode" | "magic" | "diy";
 
 const Icon = ({ name, size = 20 }: { name: string; size?: number }) => {
@@ -53,8 +53,7 @@ const Photo = ({ quadrant = 0, className = "", src }: { quadrant?: number; class
 const navItems: { id: Tab; label: string; icon: string }[] = [
   { id: "home", label: "Home", icon: "home" },
   { id: "trips", label: "My Trips", icon: "trips" },
-  { id: "explore", label: "Explore", icon: "globe" },
-  { id: "passport", label: "Passport", icon: "passport" },
+  { id: "world", label: "My World", icon: "globe" },
   { id: "profile", label: "Profile", icon: "user" },
 ];
 
@@ -121,7 +120,7 @@ function Trips({ trips, open, openJournal }: { trips: Trip[]; open: (m: Modal) =
   const visible = trips.filter(trip => (filter === "All" || trip.status === filter) && `${trip.name} ${trip.destination} ${trip.country}`.toLowerCase().includes(query.toLowerCase()));
   const ongoing = trips.find(trip => trip.status === "Ongoing");
   return <div className="screen">
-    <AppHeader title="My trips" eyebrow={`${trips.length + 7} STORIES & COUNTING`} action={<button className="round-button" onClick={() => open("trip")}><Icon name="plus"/></button>}/>
+    <AppHeader title="My trips" eyebrow={`${trips.length + 7} STORIES & COUNTING`} action={<button className="round-button create-trigger" onClick={() => open("create")} aria-label="Create something new"><Icon name="plus"/></button>}/>
     <div className="search"><Icon name="search"/><input aria-label="Search trips" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search your adventures"/>{query && <button onClick={() => setQuery("")}>Clear</button>}</div>
     <div className="pills">{["All","Ongoing","Upcoming","Past"].map(x => <button key={x} className={filter === x ? "active" : ""} onClick={() => setFilter(x)}>{x}</button>)}</div>
     {ongoing && (filter === "All" || filter === "Ongoing") && !query && <section className="ongoing">
@@ -276,7 +275,7 @@ function DestinationDiorama({ feature, memory, onBack, openScrapbook }: { featur
   </div>;
 }
 
-function Explore({ data, openScrapbook }: { data: AppData; openScrapbook: () => void }) {
+function Explore({ data, openScrapbook, embedded = false }: { data: AppData; openScrapbook: () => void; embedded?: boolean }) {
   const globeElement = useRef<HTMLDivElement>(null);
   const globeInstance = useRef<GlobeInstance | null>(null);
   const dataRef = useRef(data);
@@ -455,7 +454,7 @@ function Explore({ data, openScrapbook }: { data: AppData; openScrapbook: () => 
   const selectedMemory = selected ? countryMemoryFor(featureName(selected), data, selected) : undefined;
 
   if (selected) {
-    return <div className="screen explore-screen">
+    return <div className={embedded ? "screen explore-screen world-embedded" : "screen explore-screen"}>
       <DestinationDiorama
         feature={selected}
         memory={selectedMemory}
@@ -465,12 +464,12 @@ function Explore({ data, openScrapbook }: { data: AppData; openScrapbook: () => 
     </div>;
   }
 
-  return <div className="screen explore-screen">
-    <AppHeader
+  return <div className={embedded ? "screen explore-screen world-embedded" : "screen explore-screen"}>
+    {!embedded && <AppHeader
       title="Your world"
       eyebrow="EXPLORE YOUR STORY"
       action={<button className="round-button" onClick={resetGlobe} aria-label="Reset globe view" title="Reset globe view"><Icon name="globe"/></button>}
-    />
+    />}
     <p className="sub explore-sub">A living atlas of everywhere you’ve been.</p>
     <div className="real-globe-stage">
       <div className="globe-stars">✦　·　✧　　·　✦</div>
@@ -478,6 +477,7 @@ function Explore({ data, openScrapbook }: { data: AppData; openScrapbook: () => 
       {loading && <div className="globe-loading"><Icon name="globe" size={30}/><span>Drawing the world…</span></div>}
       {loadError && <div className="globe-error"><p>{loadError}</p><button onClick={() => setRetry(value => value + 1)}>Try again</button></div>}
       <div className="globe-controls" aria-label="Globe controls">
+        <button onClick={resetGlobe} aria-label="Reset globe view" title="Reset view">↺</button>
         <button onClick={() => zoomGlobe(0.8)} aria-label="Zoom in">+</button>
         <button onClick={() => zoomGlobe(1.25)} aria-label="Zoom out">−</button>
         <button onClick={toggleRotation} aria-label={isRotating ? "Pause rotation" : "Resume rotation"}>{isRotating ? "Ⅱ" : "▶"}</button>
@@ -514,15 +514,15 @@ const stamps = [
   ["SOUTH KOREA", "SEOUL", "08 OCT 2021", "stamp-coral"],
 ];
 
-function Passport({ trips }: { trips: Trip[] }) {
+function Passport({ trips, profile, embedded = false }: { trips: Trip[]; profile: ProfileData; embedded?: boolean }) {
   const [open, setOpen] = useState(false);
   const [selectedStamp, setSelectedStamp] = useState<string[] | null>(null);
-  const uniqueCountries = new Set(trips.map(trip => trip.country)).size + 3;
-  return <div className="screen passport-screen">
-    <AppHeader title="Passport" eyebrow="BON VOYAGE" action={<button className="round-button"><Icon name="share"/></button>}/>
+  const uniqueCountries = new Set(trips.filter(trip => trip.status !== "Upcoming").map(trip => trip.country)).size;
+  return <div className={embedded ? "screen passport-screen world-embedded" : "screen passport-screen"}>
+    {!embedded && <AppHeader title="Passport" eyebrow="BON VOYAGE" action={<button className="round-button"><Icon name="share"/></button>}/>} 
     <button className={`passport-book ${open ? "open" : ""}`} onClick={() => setOpen(!open)}>
       <div className="passport-cover"><div className="passport-emblem">✦<Icon name="globe" size={42}/></div><h2>BON VOYAGE</h2><p>PASSPORT</p><small>Every journey deserves a story</small></div>
-      <div className="passport-page"><p>PROPERTY OF</p><h2>Alex Morgan</h2><span>TRAVELLER · STORYTELLER</span><div className="passport-code">BV 08 12 28</div></div>
+      <div className="passport-page"><p>PROPERTY OF</p><h2>{profile.name}</h2><span>TRAVELLER · STORYTELLER</span><div className="passport-code">BV 08 12 28</div></div>
     </button>
     <p className="tap-hint">{open ? "Tap to close passport" : "Tap to open your passport"}</p>
     <div className="passport-summary">
@@ -536,9 +536,32 @@ function Passport({ trips }: { trips: Trip[] }) {
   </div>;
 }
 
+function MyWorld({ data, open, openScrapbook }: { data: AppData; open: (m: Modal) => void; openScrapbook: () => void }) {
+  const [section, setSection] = useState<"globe" | "passport">("globe");
+
+  return <div className="screen my-world-screen">
+    <AppHeader
+      title="My World"
+      eyebrow="YOUR TRAVEL ATLAS"
+      action={<button className="round-button create-trigger" onClick={() => open("create")} aria-label="Create something new"><Icon name="plus" size={23}/></button>}
+    />
+    <div className="world-switch" role="tablist" aria-label="My World sections">
+      <button type="button" role="tab" aria-selected={section === "globe"} className={section === "globe" ? "active" : ""} onClick={() => setSection("globe")}>
+        <Icon name="globe" size={17}/> My Globe
+      </button>
+      <button type="button" role="tab" aria-selected={section === "passport"} className={section === "passport" ? "active" : ""} onClick={() => setSection("passport")}>
+        <Icon name="passport" size={17}/> My Passport
+      </button>
+    </div>
+    {section === "globe"
+      ? <Explore data={data} openScrapbook={openScrapbook} embedded/>
+      : <Passport trips={data.trips} profile={data.profile} embedded/>}
+  </div>;
+}
+
 function Profile({ data, open, renameCollection }: { data: AppData; open: (m: Modal) => void; renameCollection: (id: string, name: string) => void }) {
   return <div className="screen profile-screen">
-    <AppHeader title="Profile" eyebrow="YOUR TRAVEL IDENTITY" action={<button className="round-button" onClick={() => open("profile")}><Icon name="edit"/></button>}/>
+    <AppHeader title="Profile" eyebrow="YOUR TRAVEL IDENTITY" action={<button className="round-button create-trigger" onClick={() => open("create")} aria-label="Create something new"><Icon name="plus" size={23}/></button>}/>
     <div className="profile-card">
       <div className="profile-avatar">AM<span>✦</span></div>
       <h2>{data.profile.name}</h2><p>{data.profile.username} · {data.profile.home}</p><em>“{data.profile.bio}”</em>
@@ -803,6 +826,16 @@ export default function App() {
   const [journalId, setJournalId] = useState<string | null>(null);
   const [stampAward, setStampAward] = useState<string | null>(null);
   const open = (m: Modal) => setModal(m);
+  const openTripScrapbook = (tripId?: string) => {
+    const trip = data.trips.find(item => item.id === tripId)
+      || data.trips.find(item => item.scrapbook)
+      || data.trips.find(item => item.memories.length > 0)
+      || data.trips[0];
+    if (!trip) return;
+    setActiveTripId(trip.id);
+    setJournalId(null);
+    setScrapbook(true);
+  };
   const activeTrip = data.trips.find(trip => trip.id === activeTripId) || data.trips[0];
   const journalTrip = data.trips.find(trip => trip.id === journalId);
   const openJournal = (id: string) => { setActiveTripId(id); setJournalId(id); };
@@ -827,14 +860,16 @@ export default function App() {
     <div className="phone">
       {!scrapbook && !journalTrip && !modal?.match(/^(magic|diy)$/) && <>
         <div className="content">
-          {tab === "home" && <Home data={data} open={open} setTab={setTab} openJournal={openJournal} openScrapbook={() => { setActiveTripId("tokyo"); setScrapbook(true); }}/>}
+          {tab === "home" && <Home data={data} open={open} setTab={setTab} openJournal={openJournal} openScrapbook={openTripScrapbook}/>}
           {tab === "trips" && <Trips trips={data.trips} open={open} openJournal={openJournal}/>}
-          {tab === "explore" && <Explore data={data} openScrapbook={() => { setActiveTripId("tokyo"); setScrapbook(true); }}/>}
-          {tab === "passport" && <Passport trips={data.trips}/>}
+          {tab === "world" && <MyWorld data={data} open={open} openScrapbook={() => openTripScrapbook()}/>}
           {tab === "profile" && <Profile data={data} open={open} renameCollection={(id, name) => setData(current => ({ ...current, collections: current.collections.map(collection => collection.id === id ? { ...collection, name } : collection) }))}/>}
         </div>
-        <nav className="bottom-nav">
-          {navItems.map((item, i) => i === 2 ? <div className="nav-center" key={item.id}><button className="add-button" onClick={() => open("create")} aria-label="Create new"><Icon name="plus" size={26}/></button><button className={tab === item.id ? "active nav-hidden-label" : "nav-hidden-label"} onClick={() => setTab(item.id)}><Icon name={item.icon}/><span>{item.label}</span></button></div> : <button key={item.id} className={tab === item.id ? "active" : ""} onClick={() => setTab(item.id)}><Icon name={item.icon}/><span>{item.label}</span></button>)}
+        <nav className="bottom-nav" aria-label="Main navigation">
+          {navItems.map(item => <button key={item.id} className={tab === item.id ? "active" : ""} onClick={() => setTab(item.id)} aria-current={tab === item.id ? "page" : undefined}>
+            <Icon name={item.icon}/>
+            <span>{item.label}</span>
+          </button>)}
         </nav>
       </>}
       {journalTrip && <Journal trip={journalTrip} onBack={() => setJournalId(null)} onUpdate={updateTrip} onDelete={() => { setData(current => ({ ...current, trips: current.trips.filter(trip => trip.id !== journalTrip.id) })); setJournalId(null); }} addMemory={() => { setActiveTripId(journalTrip.id); setModal("memory"); }} createScrapbook={() => { setActiveTripId(journalTrip.id); if (journalTrip.scrapbook) { setScrapbook(true); setJournalId(null); } else setModal("scrapbookMode"); }}/>}
