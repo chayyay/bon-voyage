@@ -948,6 +948,62 @@ function addKarstPeak(parent: THREE.Group, x: number, z: number, height: number,
   peak.castShadow = true; peak.receiveShadow = true; parent.add(peak);
   addSphere(parent, x, 0.18, z, 0.62, 0.20, 0.54, "#829a75");
 }
+function addBambooClump(parent: THREE.Group, x: number, z: number, scale: number) {
+  const stalkColor = "#6f9870";
+  for (let index = 0; index < 5; index++) {
+    const offsetX = (index - 2) * 0.13 * scale;
+    const offsetZ = (index % 2 === 0 ? -0.07 : 0.07) * scale;
+    const height = (1.02 + (index % 3) * 0.12) * scale;
+    addCylinder(parent, x + offsetX, 0, z + offsetZ, 0.026 * scale, 0.034 * scale, height, stalkColor, 8);
+    for (const level of [0.30, 0.60, 0.88]) {
+      addBox(parent, x + offsetX, level * scale, z + offsetZ, 0.068 * scale, 0.022 * scale, 0.068 * scale, "#a8bd80");
+    }
+    const crownY = height * 0.82;
+    for (const side of [-1, 1]) {
+      addBeam(
+        parent,
+        new THREE.Vector3(x + offsetX, crownY, z + offsetZ),
+        new THREE.Vector3(x + offsetX + side * 0.34 * scale, crownY + 0.15 * scale, z + offsetZ + side * 0.06 * scale),
+        0.018 * scale,
+        "#789c6d",
+      );
+    }
+  }
+}
+
+function addPanda(parent: THREE.Group, x: number, z: number, scale: number) {
+  const panda = new THREE.Group();
+  panda.position.set(x, 0.035, z);
+  panda.scale.setScalar(scale);
+  parent.add(panda);
+
+  // Rounded white body and head.
+  addSphere(panda, 0, 0.42, 0, 0.34, 0.40, 0.29, "#f8f6ef");
+  addSphere(panda, 0, 0.91, 0.025, 0.31, 0.29, 0.27, "#fffdf7");
+  addSphere(panda, 0, 0.38, 0.245, 0.23, 0.27, 0.075, "#fffdf7");
+
+  // Black ears, eye patches, arms and feet.
+  addSphere(panda, -0.225, 1.145, 0.015, 0.105, 0.12, 0.09, "#252a2b");
+  addSphere(panda, 0.225, 1.145, 0.015, 0.105, 0.12, 0.09, "#252a2b");
+  const leftPatch = addSphere(panda, -0.12, 0.965, 0.255, 0.082, 0.12, 0.045, "#252a2b");
+  leftPatch.rotation.z = -0.28;
+  const rightPatch = addSphere(panda, 0.12, 0.965, 0.255, 0.082, 0.12, 0.045, "#252a2b");
+  rightPatch.rotation.z = 0.28;
+  addSphere(panda, -0.12, 0.97, 0.296, 0.032, 0.039, 0.018, "#fffdf7");
+  addSphere(panda, 0.12, 0.97, 0.296, 0.032, 0.039, 0.018, "#fffdf7");
+  addSphere(panda, -0.12, 0.97, 0.313, 0.015, 0.021, 0.012, "#171a1b");
+  addSphere(panda, 0.12, 0.97, 0.313, 0.015, 0.021, 0.012, "#171a1b");
+  addSphere(panda, 0, 0.855, 0.315, 0.052, 0.037, 0.035, "#252a2b");
+
+  const leftArm = addSphere(panda, -0.285, 0.53, 0.045, 0.13, 0.25, 0.14, "#252a2b");
+  leftArm.rotation.z = -0.30;
+  const rightArm = addSphere(panda, 0.285, 0.53, 0.045, 0.13, 0.25, 0.14, "#252a2b");
+  rightArm.rotation.z = 0.30;
+  addSphere(panda, -0.18, 0.15, 0.12, 0.17, 0.15, 0.18, "#252a2b");
+  addSphere(panda, 0.18, 0.15, 0.12, 0.17, 0.15, 0.18, "#252a2b");
+  addSphere(panda, 0, 0.36, -0.285, 0.095, 0.095, 0.095, "#fffdf7");
+}
+
 function buildChinaShowcase(world: THREE.Group, palette: typeof palettes[T]) {
   addKarstPeak(world, -2.55, -1.50, 1.72, "#9cae91");
   addKarstPeak(world, -1.35, -1.76, 2.12, "#899f87");
@@ -965,7 +1021,9 @@ function buildChinaShowcase(world: THREE.Group, palette: typeof palettes[T]) {
   addWaterway(world, [[0.10, 1.75], [1.10, 1.52], [2.05, 1.66], [2.92, 1.43]], palette.water);
   addPine(world, -2.72, 0.15, 0.68, "#66886d");
   addPine(world, -2.55, 1.62, 0.48, "#6e8f73");
-  addPine(world, 2.55, 0.65, 0.58, "#66886d");
+  addBambooClump(world, 2.58, 0.42, 0.88);
+  addPanda(world, 1.42, 0.46, 0.58);
+  addPanda(world, 2.22, 1.03, 0.44);
   addRoundedTree(world, -0.15, 1.42, 0.48, "#7d9b78");
 }
 
