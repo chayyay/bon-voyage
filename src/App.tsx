@@ -738,7 +738,7 @@ function MyWorld({ data, open, openScrapbook, openJournal, onAddToWishlist, remo
 }
 
 function profileInitials(name: string) {
-  const parts = name.trim().split(/\\s+/).filter(Boolean);
+  const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "BV";
   return (parts.length === 1
     ? parts[0].slice(0, 2)
