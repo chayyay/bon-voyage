@@ -133,6 +133,8 @@ function restoreAppData(value: unknown): AppData {
   const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
   const trips: Trip[] = tripsSource.filter(isRecord).filter(trip => trip.id !== "santorini" && trip.id !== "como").map((trip, index) => {
+    const tripId = safeString(trip.id, "");
+    const demoTrip = initialData.trips.find(seed => seed.id === tripId);
     const memoriesSource = Array.isArray(trip.memories) ? trip.memories : [];
     const memories: Memory[] = memoriesSource.filter(isRecord).map((item, memoryIndex) => {
       const id = safeString(item.id, `restored-memory-${index}-${memoryIndex}`);
@@ -146,8 +148,13 @@ function restoreAppData(value: unknown): AppData {
         date: safeString(item.date, ""),
         location: needsDemoPhoto ? demoMemory!.location : safeString(item.location, ""),
         tags: Array.isArray(item.tags) ? item.tags.filter((tag): tag is string => typeof tag === "string") : [],
-        ...(typeof item.media === "string" ? { media: item.media } : demoMemory?.media ? { media: demoMemory.media } : {}),
-        ...(item.mediaType === "image" || item.mediaType === "video" ? { mediaType: item.mediaType } : demoMemory?.media ? { mediaType: "image" as const } : {}),
+        ...(needsDemoPhoto && demoMemory?.media
+          ? { media: demoMemory.media, mediaType: "image" as const }
+          : typeof item.media === "string"
+            ? { media: item.media, ...(item.mediaType === "image" || item.mediaType === "video" ? { mediaType: item.mediaType } : {}) }
+            : demoMemory?.media
+              ? { media: demoMemory.media, mediaType: "image" as const }
+              : {}),
       };
     });
 
@@ -173,6 +180,7 @@ function restoreAppData(value: unknown): AppData {
       private: typeof trip.private === "boolean" ? trip.private : false,
       companions: safeString(trip.companions, ""),
       quadrant: typeof trip.quadrant === "number" && Number.isFinite(trip.quadrant) ? trip.quadrant : index % 4,
+      cover: typeof trip.cover === "string" && !trip.cover.startsWith("/memories/") ? trip.cover : demoTrip?.cover,
       memories,
     };
   });
