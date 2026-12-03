@@ -64,56 +64,48 @@ function AppHeader({ title, eyebrow, action }: { title: string; eyebrow?: string
   </header>;
 }
 
-function Home({ data, open, setTab, openJournal, openScrapbook }: { data: AppData; open: (m: Modal) => void; setTab: (t: Tab) => void; openJournal: (id: string) => void; openScrapbook: () => void }) {
+function Home({ data, open, setTab, openJournal, openScrapbook }: { data: AppData; open: (m: Modal) => void; setTab: (t: Tab) => void; openJournal: (id: string) => void; openScrapbook: (tripId: string) => void }) {
   const recent = data.trips.filter(trip => trip.status === "Past").slice(0, 2);
-  const upcoming = data.trips.find(trip => trip.status === "Upcoming");
+  const upcoming = data.trips.filter(trip => trip.status === "Upcoming").sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
+  const featured = data.trips.find(trip => trip.scrapbook) || data.trips.find(trip => trip.memories.length > 0) || data.trips[0];
   return <div className="screen home-screen">
     <div className="home-top">
-      <div><p className="eyebrow">{new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" }).format(new Date())}</p><h1>Hello, {data.profile.name.split(" ")[0]}!</h1><p className="sub">Where have you been lately?</p></div>
-      <button className="avatar" onClick={() => setTab("profile")} aria-label="Open profile">AM</button>
-    </div>
-
-    <button className="hero-card" onClick={openScrapbook}>
-      <Photo quadrant={0} className="hero-photo" />
-      <div className="hero-shade" />
-      <span className="tape">TOKYO · 2025</span>
-      <div className="hero-copy"><p>Featured scrapbook</p><h2>Little moments<br/>in Tokyo</h2><span>18 memories · Open journal <Icon name="arrow" size={16}/></span></div>
-      <div className="postmark">東京<br/><b>12.04</b></div>
-    </button>
-
-    <div className="progress-card">
-      <div className="progress-number"><strong>{new Set(data.trips.map(trip => trip.country)).size + 3}</strong><span>countries<br/>visited</span></div>
-      <div className="progress-detail"><div><span>Your world</span><b>3% explored</b></div><div className="bar"><i /></div></div>
-      <button onClick={() => setTab("explore")} aria-label="Explore globe"><Icon name="arrow" /></button>
-    </div>
-
-    <section>
-      <div className="section-title"><div><p className="eyebrow coral">WANDER AGAIN</p><h2>Recent trips</h2></div><button onClick={() => setTab("trips")}>View all</button></div>
-      <div className="trip-row">
-        {recent.map(trip => <button className="mini-trip" key={trip.id} onClick={() => openJournal(trip.id)}><Photo quadrant={trip.quadrant} src={trip.cover}/><span className="trip-label"><b>{trip.name}</b><small>{trip.country} · {trip.memories.length} memories</small></span></button>)}
+      <div>
+        <p className="eyebrow">{new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" }).format(new Date())}</p>
+        <h1>Hello, {data.profile.name.split(" ")[0]}!</h1>
+        <p className="sub">Where shall we go next?</p>
       </div>
-    </section>
-
+      <button className="round-button create-trigger" onClick={() => open("create")} aria-label="Create something new"><Icon name="plus" size={23}/></button>
+    </div>
+    <div className="quick-actions" aria-label="Quick actions">
+      <button className="quick-action-trip" onClick={() => open("trip")}><span><Icon name="trips" size={21}/></span><div><b>Start a new trip</b><small>Plan your next adventure</small></div></button>
+      <button className="quick-action-memory" onClick={() => open("memory")}><span><Icon name="camera" size={21}/></span><div><b>Add a memory</b><small>Save a special moment</small></div></button>
+    </div>
     {upcoming && <section>
       <div className="section-title"><div><p className="eyebrow coral">COMING UP</p><h2>Next adventure</h2></div></div>
-      <button className="upcoming-strip" onClick={() => openJournal(upcoming.id)}><span className="calendar-sticker"><b>{new Date(`${upcoming.startDate}T00:00:00`).getDate()}</b>{new Date(`${upcoming.startDate}T00:00:00`).toLocaleString("en", { month: "short" })}</span><div><h3>{upcoming.name}</h3><p>{upcoming.destination}, {upcoming.country} · {upcoming.companions || "Solo trip"}</p></div><Icon name="arrow"/></button>
-    </section>}
-
-    <section>
-      <div className="section-title"><div><p className="eyebrow coral">FROM THE ARCHIVE</p><h2>A memory for you</h2></div></div>
-      <button className="memory-strip" onClick={openScrapbook}>
-        <Photo quadrant={3}/>
-        <div><span>2 years ago today</span><h3>Blue skies in Santorini</h3><p>“We stayed until the sun slipped into the Aegean…”</p></div>
-        <Icon name="arrow"/>
+      <button className="upcoming-strip" onClick={() => openJournal(upcoming.id)}>
+        <span className="calendar-sticker"><b>{new Date(upcoming.startDate + "T00:00:00").getDate()}</b>{new Date(upcoming.startDate + "T00:00:00").toLocaleString("en", { month: "short" })}</span>
+        <div><h3>{upcoming.name}</h3><p>{upcoming.destination}, {upcoming.country} · {upcoming.companions || "Solo trip"}</p></div><Icon name="arrow"/>
       </button>
-    </section>
-    <div className="quick-actions">
-      <button onClick={() => open("trip")}><span><Icon name="trips"/></span><div><b>Start a new trip</b><small>Plan your next story</small></div></button>
-      <button onClick={() => open("memory")}><span><Icon name="camera"/></span><div><b>Add a memory</b><small>Save this moment</small></div></button>
-    </div>
+    </section>}
+    {recent.length > 0 && <section>
+      <div className="section-title"><div><p className="eyebrow coral">WANDER AGAIN</p><h2>Recent trips</h2></div><button onClick={() => setTab("trips")}>View all</button></div>
+      <div className="trip-row">
+        {recent.map(trip => <button className="mini-trip" key={trip.id} onClick={() => openJournal(trip.id)}><Photo quadrant={trip.quadrant} src={trip.cover}/><span className="trip-label"><b>{trip.name}</b><small>{trip.destination}, {trip.country} · {trip.memories.length} memories</small></span></button>)}
+      </div>
+    </section>}
+    {featured && <section className="featured-section">
+      <div className="section-title"><div><p className="eyebrow coral">FROM YOUR JOURNAL</p><h2>Featured scrapbook</h2></div></div>
+      <button className="hero-card featured-hero" onClick={() => openScrapbook(featured.id)}>
+        <Photo quadrant={featured.quadrant} className="hero-photo" src={featured.cover}/>
+        <div className="hero-shade"/>
+        <span className="tape">{featured.country.toUpperCase()} · {new Date(featured.startDate + "T00:00:00").getFullYear()}</span>
+        <div className="hero-copy"><p>{featured.scrapbook ? "A scrapbook you created" : "A story from your travels"}</p><h2>{featured.scrapbook?.title || ("Little moments in " + featured.destination)}</h2><span>{featured.memories.length} memories · Open scrapbook <Icon name="arrow" size={16}/></span></div>
+        <div className="postmark">{featured.country.slice(0, 2).toUpperCase()}<br/><b>{new Date(featured.startDate + "T00:00:00").getFullYear()}</b></div>
+      </button>
+    </section>}
   </div>;
 }
-
 function Trips({ trips, open, openJournal }: { trips: Trip[]; open: (m: Modal) => void; openJournal: (id: string) => void }) {
   const [filter, setFilter] = useState("All");
   const [query, setQuery] = useState("");
