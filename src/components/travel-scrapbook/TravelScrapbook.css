@@ -1075,3 +1075,11 @@
 .ts-template-text strong,.ts-field input,.ts-field select,.ts-export-button,.ts-save-button{font-size:14px;}
 .ts-section-label,.ts-eyebrow,.ts-preview-note{font-size:12px;}
 @media(max-width:600px){.ts-header{flex-wrap:wrap;}.ts-header-actions{width:100%;justify-content:flex-end;}.ts-header-copy{max-width:none;}.ts-editor{padding-top:max(14px,env(safe-area-inset-top));}.ts-template-option{grid-template-columns:52px minmax(0,1fr) 18px;}}
+
+/* Direct gallery editing; no dropdowns or visible controls inside the exported page. */
+.ts-photo-frame[role="button"]{cursor:pointer;touch-action:manipulation;}
+.ts-photo-frame[role="button"]:focus-visible{outline:2px solid #f2b6c8;outline-offset:-2px;}
+.ts-gallery-button{width:100%;min-height:46px;border:1px dashed #9eaf9d;border-radius:12px;background:#eff4ec;color:#405d49;font:700 14px "DM Sans",sans-serif;cursor:pointer;}
+.ts-gallery-button:disabled{opacity:.55;cursor:default;}
+.ts-gallery-section p{font-size:12px;line-height:1.4;color:#81796f;margin:8px 0 0;text-align:center;}
+.ts-sage-title,.ts-sage-star,.ts-sage-flower,.ts-sage-arrow,.ts-torn-title,.ts-torn-caption,.ts-torn-tape,.ts-torn-flower,.ts-picnic-heading,.ts-picnic-bow,.ts-picnic-stamp,.ts-picnic-date,.ts-picnic-wax{pointer-events:none;}

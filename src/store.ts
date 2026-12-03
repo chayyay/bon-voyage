@@ -25,6 +25,7 @@ export type InstagramStoryData = {
   template: "sage-film" | "torn-paper" | "picnic-postcard";
   title: string;
   photoAssignments: Record<string, string>;
+  galleryPhotos?: Record<string, string>;
 };
 
 export type Trip = {

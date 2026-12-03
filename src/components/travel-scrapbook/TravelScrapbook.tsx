@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import html2canvas from "html2canvas";
-import type { InstagramStoryData } from "../../store";
+import { fileToDataUrl, type InstagramStoryData } from "../../store";
 import "./TravelScrapbook.css";
 
 export type ScrapbookPhoto = {
@@ -73,13 +73,15 @@ function PhotoFrame({
   photo,
   label,
   className = "",
+  onPick,
 }: {
   photo?: ScrapbookPhoto;
   label: string;
   className?: string;
+  onPick: () => void;
 }) {
   return (
-    <div className={"ts-photo-frame " + className} aria-label={label}>
+    <div className={"ts-photo-frame " + className} role="button" tabIndex={0} aria-label={"Replace " + label + " from gallery"} onClick={onPick} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onPick(); } }}>
       {photo ? (
         <img
           src={photo.src}
@@ -115,6 +117,40 @@ export default function TravelScrapbook({
   const [exportError, setExportError] = useState("");
   const [saveNotice, setSaveNotice] = useState("");
   const stageRef = useRef<HTMLDivElement>(null);
+  const [galleryPhotos, setGalleryPhotos] = useState<Record<string, string>>(() => saved?.galleryPhotos || {});
+  const [isUploading, setIsUploading] = useState(false);
+  const pickerRef = useRef<HTMLInputElement>(null);
+  const selectionRef = useRef<{ template: ScrapbookTemplate; slots: string[] } | null>(null);
+  const pickGallery = (slots: string[]) => {
+    if (isUploading || isExporting || !pickerRef.current) return;
+    selectionRef.current = { template, slots };
+    pickerRef.current.multiple = slots.length > 1;
+    pickerRef.current.value = "";
+    pickerRef.current.click();
+  };
+  const importGallery = async (files: FileList | null) => {
+    const selection = selectionRef.current;
+    if (!selection || !files?.length) return;
+    const chosen = Array.from(files).slice(0, selection.slots.length);
+    setIsUploading(true);
+    setExportError("");
+    setSaveNotice("");
+    try {
+      const results = await Promise.all(chosen.map(file => {
+        if (!file.type.startsWith("image/") && !/\.(heic|heif|jpg|jpeg|png|webp)$/i.test(file.name)) throw new Error("Choose image files.");
+        return fileToDataUrl(file, 1600);
+      }));
+      setGalleryPhotos(current => {
+        const next = { ...current };
+        results.forEach((src, index) => { next[selection.template + ":" + selection.slots[index]] = src; });
+        return next;
+      });
+    } catch {
+      setExportError("Couldn't open this photo. Try a JPG or PNG from your gallery.");
+    } finally {
+      setIsUploading(false);
+    }
+  };
 
   useEffect(() => {
     setStoryTitle(saved?.title || title);
@@ -149,16 +185,10 @@ export default function TravelScrapbook({
   const activeSlots = useMemo(() => TEMPLATE_SLOTS[template], [template]);
 
   const getPhoto = (slotId: string, fallbackIndex: number) => {
-    const selectedId = photoAssignments[template + ":" + slotId];
+    const key = template + ":" + slotId;
+    if (galleryPhotos[key]) return { id: key, src: galleryPhotos[key], alt: "Gallery photo" };
+    const selectedId = photoAssignments[key];
     return photos.find((photo) => photo.id === selectedId) || (photos.length ? photos[fallbackIndex % photos.length] : undefined);
-  };
-
-  const assignPhoto = (slotId: string, photoId: string) => {
-    setPhotoAssignments((current) => ({
-      ...current,
-      [template + ":" + slotId]: photoId,
-    }));
-    setSaveNotice("");
   };
 
   const changeTemplate = (nextTemplate: ScrapbookTemplate) => {
@@ -167,13 +197,14 @@ export default function TravelScrapbook({
   };
 
   const handleSave = () => {
-    onSave({ template, title: storyTitle, photoAssignments });
+    onSave({ template, title: storyTitle, photoAssignments, galleryPhotos });
     setSaveNotice("Your Story Studio layout has been saved to this trip.");
   };
 
+  const hasPhotos = activeSlots.some((slot, index) => Boolean(getPhoto(slot.id, index)));
   const handleExport = async () => {
     const stage = stageRef.current;
-    if (!stage || photos.length === 0 || isExporting) return;
+    if (!stage || !hasPhotos || isExporting || isUploading) return;
 
     setIsExporting(true);
     setExportError("");
@@ -294,11 +325,13 @@ export default function TravelScrapbook({
       photo={getPhoto(slotId, index)}
       label={label}
       className={className}
+      onPick={() => pickGallery([slotId])}
     />
   );
 
   return (
     <section className="ts-editor">
+      <input ref={pickerRef} type="file" accept="image/*" hidden onChange={event => { void importGallery(event.currentTarget.files); }} />
       <header className="ts-header">
         <div className="ts-heading-row">
           <button
@@ -325,7 +358,7 @@ export default function TravelScrapbook({
             type="button"
             className="ts-export-button"
             onClick={handleExport}
-            disabled={photos.length === 0 || isExporting}
+            disabled={!hasPhotos || isExporting || isUploading}
           >
             {isExporting ? "Preparing…" : "Download story ↗"}
           </button>
@@ -468,38 +501,9 @@ export default function TravelScrapbook({
             </div>
           </div>
 
-          <div className="ts-control-section">
-            <div className="ts-photo-section-heading">
-              <p className="ts-section-label">03 / Change the photos</p>
-              <span>{activeSlots.length} frames</span>
-            </div>
-            {photos.length > 0 ? (
-              <div className="ts-photo-selectors">
-                {activeSlots.map((slot, index) => {
-                  const selectedPhoto = getPhoto(slot.id, index);
-                  return (
-                    <label className="ts-field ts-photo-field" key={slot.id}>
-                      <span>{slot.label}</span>
-                      <select
-                        value={selectedPhoto?.id || ""}
-                        onChange={(event) => assignPhoto(slot.id, event.target.value)}
-                      >
-                        {!selectedPhoto && <option value="">Choose a photo</option>}
-                        {photos.map((photo, photoIndex) => (
-                          <option value={photo.id} key={photo.id}>
-                            {photo.label || photo.alt || "Trip photo " + (photoIndex + 1)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="ts-empty-message">
-                Add photo memories to this trip first. They'll appear here as replaceable frames.
-              </p>
-            )}
+          <div className="ts-control-section ts-gallery-section">
+            <button type="button" className="ts-gallery-button" disabled={isUploading || isExporting} onClick={() => pickGallery(activeSlots.map(slot => slot.id))}>{isUploading ? "Adding photos…" : "+ Add photos from gallery"}</button>
+            <p>Tap any photo in the preview to replace it individually.</p>
           </div>
 
           {saveNotice && <p className="ts-save-notice" role="status">{saveNotice}</p>}
@@ -508,12 +512,12 @@ export default function TravelScrapbook({
             type="button"
             className="ts-export-button ts-export-button--wide"
             onClick={handleExport}
-            disabled={photos.length === 0 || isExporting}
+            disabled={!hasPhotos || isExporting || isUploading}
           >
             {isExporting ? "Preparing your story…" : "Export Instagram Story ↗"}
           </button>
           <p className="ts-privacy-note">
-            Your photos stay in this trip. Saving the layout stores your template and photo choices; exporting downloads a PNG.
+            Save layout keeps your selected photos on this device.
           </p>
         </aside>
       </div>
