@@ -1327,6 +1327,8 @@ export default function App() {
   const [activeTripId, setActiveTripId] = useState<string | null>(null);
   const [journalId, setJournalId] = useState<string | null>(null);
   const [stampAward, setStampAward] = useState<string | null>(null);
+  const [showAllPlaces, setShowAllPlaces] = useState(false);
+  const [activeCollectionId, setActiveCollectionId] = useState<string | null>(null);
   const open = (m: Modal) => setModal(m);
   const openTripScrapbook = (tripId?: string) => {
     const trip = data.trips.find(item => item.id === tripId)
@@ -1340,6 +1342,17 @@ export default function App() {
   };
   const activeTrip = data.trips.find(trip => trip.id === activeTripId) || data.trips[0];
   const journalTrip = data.trips.find(trip => trip.id === journalId);
+  const activeCollection = data.collections.find(collection => collection.id === activeCollectionId);
+  const collectionMemories: CollectionMemoryEntry[] = data.trips.flatMap(trip => trip.memories.map(memory => ({ memory, tripName: trip.name, country: trip.country, quadrant: trip.quadrant })));
+  const toggleCollectionMemory = (collectionId: string, memoryId: string) => setData(current => ({
+    ...current,
+    collections: current.collections.map(collection => {
+      if (collection.id !== collectionId) return collection;
+      const currentIds = collection.memoryIds ?? [];
+      const memoryIds = currentIds.includes(memoryId) ? currentIds.filter(id => id !== memoryId) : [...currentIds, memoryId];
+      return { ...collection, memoryIds, memories: memoryIds.length };
+    }),
+  }));
   const openJournal = (id: string) => { setActiveTripId(id); setJournalId(id); };
   const updateTrip = (updated: Trip) => setData(current => ({ ...current, trips: current.trips.map(trip => trip.id === updated.id ? updated : trip) }));
   const saveScrapbook = (value: ScrapbookData) => {
@@ -1374,7 +1387,7 @@ export default function App() {
           {tab === "home" && <Home data={data} open={open} setTab={setTab} openJournal={openJournal} openScrapbook={openTripScrapbook}/>}
           {tab === "trips" && <Trips trips={data.trips} open={open} openJournal={openJournal}/>}
           {tab === "world" && <MyWorld data={data} open={open} openScrapbook={() => openTripScrapbook()} openJournal={openJournal} onAddToWishlist={addWishlistCountry} removeWishlist={removeWishlistCountry}/>}
-          {tab === "profile" && <Profile data={data} open={open} renameCollection={(id, name) => setData(current => ({ ...current, collections: current.collections.map(collection => collection.id === id ? { ...collection, name } : collection) }))}/>}
+          {tab === "profile" && <Profile data={data} open={open} renameCollection={(id, name) => setData(current => ({ ...current, collections: current.collections.map(collection => collection.id === id ? { ...collection, name } : collection) }))} openPlaces={() => setShowAllPlaces(true)} openCollection={setActiveCollectionId}/>}
         </div>
         <nav className="bottom-nav" aria-label="Main navigation">
           {navItems.map(item => <button key={item.id} className={tab === item.id ? "active" : ""} onClick={() => setTab(item.id)} aria-current={tab === item.id ? "page" : undefined}>
@@ -1382,12 +1395,23 @@ export default function App() {
             <span>{item.label}</span>
           </button>)}
         </nav>
+        {showAllPlaces && <PlacesExplored groups={getExploredPlaceGroups(data)} onBack={() => setShowAllPlaces(false)}/>}
+        {activeCollection && <CollectionDetail
+          collection={activeCollection}
+          memories={collectionMemories}
+          onBack={() => setActiveCollectionId(null)}
+          onRename={() => {
+            const name = prompt("Rename this collection", activeCollection.name);
+            if (name?.trim()) setData(current => ({ ...current, collections: current.collections.map(collection => collection.id === activeCollection.id ? { ...collection, name: name.trim() } : collection) }));
+          }}
+          onToggleMemory={memoryId => toggleCollectionMemory(activeCollection.id, memoryId)}
+        />}
       </>}
       {journalTrip && <Journal trip={journalTrip} onBack={() => setJournalId(null)} onUpdate={updateTrip} onDelete={() => { setData(current => ({ ...current, trips: current.trips.filter(trip => trip.id !== journalTrip.id) })); setJournalId(null); }} addMemory={() => { setActiveTripId(journalTrip.id); setModal("memory"); }} createScrapbook={() => { setActiveTripId(journalTrip.id); if (journalTrip.scrapbook) { setScrapbook(true); setJournalId(null); } else setModal("scrapbookMode"); }}/>}
       {scrapbook && <Scrapbook trip={activeTrip} close={() => setScrapbook(false)} openStory={() => setModal("scrapbookMode")}/>}
       {modal === "magic" && activeTrip && <MagicBuilder trip={activeTrip} close={() => setModal("scrapbookMode")} save={saveScrapbook}/>}
       {modal === "diy" && activeTrip && <DiyBuilder trip={activeTrip} close={() => setModal("scrapbookMode")} save={saveScrapbook}/>}
-      {modal && !["magic", "diy"].includes(modal) && <ActionModal modal={modal} close={() => setModal(null)} setModal={setModal} data={data} activeTripId={activeTripId} addTrip={addTrip} addMemory={addMemory} addCollection={collection => setData(current => ({ ...current, collections: [...current.collections, collection] }))} addPlace={place => setData(current => ({ ...current, places: [...current.places, place] }))} updateProfile={profile => setData(current => ({ ...current, profile }))}/>}
+      {modal && !["magic", "diy"].includes(modal) && <ActionModal modal={modal} close={() => setModal(null)} setModal={setModal} data={data} activeTripId={activeTripId} addTrip={addTrip} addMemory={addMemory} addCollection={collection => setData(current => ({ ...current, collections: [...current.collections, { ...collection, memoryIds: [] }] }))} addPlace={place => setData(current => ({ ...current, places: [...current.places, place] }))} updateProfile={profile => setData(current => ({ ...current, profile }))}/>}
       {stampAward && <div className="stamp-award"><div className="award-stamp"><span>NEW ENTRY</span><b>✦</b><h3>{stampAward}</h3></div><div><p>Passport stamp awarded!</p><span>Your first {stampAward} trip has a new stamp.</span></div></div>}
     </div>
   </main>;
