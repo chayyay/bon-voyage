@@ -113,7 +113,7 @@ function Trips({ trips, open, openJournal }: { trips: Trip[]; open: (m: Modal) =
   const visible = trips.filter(trip => (filter === "All" || trip.status === filter) && `${trip.name} ${trip.destination} ${trip.country}`.toLowerCase().includes(query.toLowerCase()));
   const ongoing = trips.find(trip => trip.status === "Ongoing");
   return <div className="screen">
-    <AppHeader title="My trips" eyebrow={`${trips.length + 7} STORIES & COUNTING`} action={<button className="round-button create-trigger" onClick={() => open("create")} aria-label="Create something new"><Icon name="plus"/></button>}/>
+    <AppHeader title="My trips" eyebrow={`${trips.length} TRIPS & COUNTING`} action={<button className="round-button create-trigger" onClick={() => open("create")} aria-label="Create something new"><Icon name="plus"/></button>}/>
     <div className="search"><Icon name="search"/><input aria-label="Search trips" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search your adventures"/>{query && <button onClick={() => setQuery("")}>Clear</button>}</div>
     <div className="pills">{["All","Ongoing","Upcoming","Past"].map(x => <button key={x} className={filter === x ? "active" : ""} onClick={() => setFilter(x)}>{x}</button>)}</div>
     {ongoing && (filter === "All" || filter === "Ongoing") && !query && <section className="ongoing">
@@ -163,6 +163,41 @@ function normalizeCountry(value: string) {
     republicofkorea: "southkorea",
   };
   return aliases[key] || key;
+}
+
+type ExploredPlaceGroup = { country: string; places: string[]; photo: number; cover?: string };
+type CollectionMemoryEntry = { memory: Memory; tripName: string; country: string; quadrant: number };
+
+function getExploredPlaceGroups(data: AppData): ExploredPlaceGroup[] {
+  const groups = new Map<string, { country: string; places: Map<string, string>; photo: number; cover?: string }>();
+  const addPlace = (country: string, name: string, photo = 0, cover?: string) => {
+    if (!country.trim()) return;
+    const key = normalizeCountry(country);
+    let group = groups.get(key);
+    if (!group) {
+      group = { country: country.trim(), places: new Map(), photo, cover };
+      groups.set(key, group);
+    }
+    if (!group.cover && cover) group.cover = cover;
+    const label = name.trim();
+    if (!label) return;
+    const placeKey = label.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (placeKey && !group.places.has(placeKey)) group.places.set(placeKey, label);
+  };
+
+  data.trips.filter(trip => trip.status !== "Upcoming").forEach(trip => {
+    const firstPhoto = trip.memories.find(memory => memory.media && memory.mediaType !== "video")?.media;
+    const cover = trip.cover || firstPhoto;
+    const locations = trip.memories.map(memory => memory.location.trim()).filter(Boolean);
+    if (locations.length) locations.forEach(location => addPlace(trip.country, location, trip.quadrant, cover));
+    else if (trip.destination.trim()) addPlace(trip.country, trip.destination, trip.quadrant, cover);
+  });
+  data.places.forEach(place => addPlace(place.country, place.name));
+
+  return Array.from(groups.values())
+    .map(group => ({ country: group.country, places: Array.from(group.places.values()), photo: group.photo, cover: group.cover }))
+    .filter(group => group.places.length > 0)
+    .sort((a, b) => a.country.localeCompare(b.country));
 }
 
 function featureCenter(feature?: CountryFeature) {
@@ -745,25 +780,122 @@ function profileInitials(name: string) {
     : parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-function Profile({ data, open, renameCollection }: { data: AppData; open: (m: Modal) => void; renameCollection: (id: string, name: string) => void }) {
+function Profile({ data, open, renameCollection, openPlaces, openCollection }: {
+  data: AppData;
+  open: (m: Modal) => void;
+  renameCollection: (id: string, name: string) => void;
+  openPlaces: () => void;
+  openCollection: (id: string) => void;
+}) {
+  const exploredPlaces = getExploredPlaceGroups(data);
+  const placeCount = exploredPlaces.reduce((total, group) => total + group.places.length, 0);
+  const photoCount = data.trips.reduce((total, trip) => total
+    + (trip.cover ? 1 : 0)
+    + trip.memories.filter(memory => Boolean(memory.media) && memory.mediaType !== "video").length, 0);
+
   return <div className="screen profile-screen">
     <AppHeader title="Profile" eyebrow="YOUR TRAVEL IDENTITY" action={<button className="round-button create-trigger" onClick={() => open("create")} aria-label="Create something new"><Icon name="plus" size={23}/></button>}/>
     <div className="profile-card">
       <div className="profile-avatar">{profileInitials(data.profile.name)}<span>✦</span></div>
       <h2>{data.profile.name}</h2><p>{data.profile.username} · {data.profile.home}</p><em>“{data.profile.bio}”</em>
       <div className="level"><span>Wanderer · Level 8</span><div><i/></div></div>
-      <div className="profile-stats"><div><b>{data.trips.length + 7}</b><span>Trips</span></div><div><b>{data.places.length + 26}</b><span>Places</span></div><div><b>{data.trips.reduce((sum, trip) => sum + trip.memories.length, 0) + 340}</b><span>Photos</span></div></div>
+      <div className="profile-stats"><div><b>{data.trips.length}</b><span>Trips</span></div><div><b>{placeCount}</b><span>Places</span></div><div><b>{photoCount}</b><span>Photos</span></div></div>
       <button className="outline-button" onClick={() => open("profile")}><Icon name="edit" size={17}/> Edit profile</button>
     </div>
     <section>
-      <div className="section-title"><h2>Places explored</h2><button>View all</button></div>
-      <div className="place-row"><div><Photo quadrant={0}/><span><b>Japan</b><small>4 places</small></span></div><div><Photo quadrant={2}/><span><b>France</b><small>3 places</small></span></div></div>
+      <div className="section-title"><h2>Places explored</h2><button type="button" onClick={openPlaces}>View all</button></div>
+      <div className="place-row">
+        {exploredPlaces.slice(0, 2).map(group => <button type="button" className="place-card" key={group.country} onClick={openPlaces}>
+          <Photo quadrant={group.photo} src={group.cover}/>
+          <span><b>{group.country}</b><small>{group.places.length} {group.places.length === 1 ? "place" : "places"}</small></span>
+        </button>)}
+        {exploredPlaces.length === 0 && <p className="profile-empty-note">Your visited places will appear here as you add trips and memories.</p>}
+      </div>
     </section>
     <section>
-      <div className="section-title"><h2>My collections</h2><button onClick={() => open("collection")}>Add new</button></div>
+      <div className="section-title"><h2>My collections</h2><button type="button" onClick={() => open("collection")}>Add new</button></div>
       <div className="collections">
-        {data.collections.map(collection => <button onClick={() => { const name = prompt("Rename this collection", collection.name); if (name?.trim()) renameCollection(collection.id, name.trim()); }} key={collection.id}><span className={`collection-icon ${collection.color}`}><Icon name="folder"/></span><div><b>{collection.name}</b><small>{collection.memories} memories · Tap to rename</small></div><Icon name="edit" size={16}/></button>)}
+        {data.collections.map(collection => <div className="collection-card" key={collection.id}>
+          <button type="button" className="collection-open" onClick={() => openCollection(collection.id)}>
+            <span className={"collection-icon " + collection.color}><Icon name="folder"/></span>
+            <div><b>{collection.name}</b><small>{collection.memoryIds?.length ?? 0} memories · Tap to open</small></div>
+          </button>
+          <button type="button" className="collection-rename" aria-label={"Rename " + collection.name} onClick={() => {
+            const name = prompt("Rename this collection", collection.name);
+            if (name?.trim()) renameCollection(collection.id, name.trim());
+          }}><Icon name="edit" size={16}/></button>
+        </div>)}
+        {data.collections.length === 0 && <p className="profile-empty-note">Create a collection to gather your favorite travel memories.</p>}
       </div>
+    </section>
+  </div>;
+}
+
+function PlacesExplored({ groups, onBack }: { groups: ExploredPlaceGroup[]; onBack: () => void }) {
+  return <div className="full-screen profile-detail-screen places-detail-screen" role="dialog" aria-modal="true" aria-label="All places explored">
+    <div className="profile-detail-nav"><button type="button" onClick={onBack}><Icon name="back"/></button><span>YOUR TRAVEL MAP</span></div>
+    <p className="eyebrow coral">PLACES EXPLORED</p>
+    <h1 className="profile-detail-title">Everywhere you’ve been</h1>
+    <p className="profile-detail-subtitle">Your saved places and the locations attached to your travel memories.</p>
+    {groups.length === 0
+      ? <div className="profile-detail-empty"><Icon name="pin" size={28}/><h2>No places yet</h2><p>Add a place or save a location to one of your trip memories and it will appear here.</p></div>
+      : <div className="explored-country-list">
+        {groups.map(group => <section className="explored-country-card" key={group.country}>
+          <div className="explored-country-heading"><Photo quadrant={group.photo} src={group.cover}/><div><h2>{group.country}</h2><span>{group.places.length} {group.places.length === 1 ? "place" : "places"}</span></div></div>
+          <ul>{group.places.map(place => <li key={place}><Icon name="pin" size={15}/><span>{place}</span></li>)}</ul>
+        </section>)}
+      </div>}
+  </div>;
+}
+
+function CollectionDetail({ collection, memories, onBack, onRename, onToggleMemory }: {
+  collection: Collection;
+  memories: CollectionMemoryEntry[];
+  onBack: () => void;
+  onRename: () => void;
+  onToggleMemory: (memoryId: string) => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const selectedIds = collection.memoryIds ?? [];
+  const selectedMemories = memories.filter(entry => selectedIds.includes(entry.memory.id));
+
+  return <div className="full-screen profile-detail-screen collection-detail-screen" role="dialog" aria-modal="true" aria-label={collection.name + " collection"}>
+    <div className="profile-detail-nav">
+      <button type="button" onClick={onBack}><Icon name="back"/></button>
+      <span>MY COLLECTIONS</span>
+      <button type="button" onClick={onRename} aria-label="Rename collection"><Icon name="edit"/></button>
+    </div>
+    <div className="collection-detail-hero">
+      <span className={"collection-icon " + collection.color}><Icon name="folder" size={25}/></span>
+      <p className="eyebrow coral">YOUR COLLECTION</p>
+      <h1>{collection.name}</h1>
+      <span>{selectedMemories.length} {selectedMemories.length === 1 ? "memory" : "memories"}</span>
+    </div>
+    <button type="button" className="collection-add-button" onClick={() => setAdding(value => !value)}>
+      <Icon name={adding ? "close" : "plus"} size={17}/>{adding ? "Done adding memories" : "Add memories"}
+    </button>
+    {adding && <section className="collection-memory-picker">
+      <h2>Choose memories</h2>
+      {memories.length === 0
+        ? <p className="profile-empty-note">Add a memory to one of your trips first.</p>
+        : memories.map(entry => {
+          const selected = selectedIds.includes(entry.memory.id);
+          return <button type="button" key={entry.memory.id} className={"collection-memory-option" + (selected ? " selected" : "")} onClick={() => onToggleMemory(entry.memory.id)}>
+            <span>{selected ? <Icon name="check" size={16}/> : <Icon name="plus" size={16}/>}</span>
+            <div><b>{entry.memory.caption || entry.memory.location || "Travel memory"}</b><small>{entry.tripName} · {entry.country}</small></div>
+          </button>;
+        })}
+    </section>}
+    <section className="collection-saved-section">
+      <div className="section-title"><h2>Saved memories</h2><span>{selectedMemories.length}</span></div>
+      {selectedMemories.length === 0
+        ? <div className="profile-detail-empty collection-empty"><Icon name="folder" size={28}/><h2>A little space for your stories</h2><p>Add memories from your trips to start filling this collection.</p><button type="button" onClick={() => setAdding(true)}>Choose memories</button></div>
+        : <div className="collection-memory-grid">
+          {selectedMemories.map(entry => <article className="collection-memory-card" key={entry.memory.id}>
+            <Photo quadrant={entry.quadrant} src={entry.memory.media && entry.memory.mediaType !== "video" ? entry.memory.media : undefined}/>
+            <div><b>{entry.memory.caption || entry.memory.location || "Travel memory"}</b><small>{entry.memory.location ? entry.memory.location + " · " : ""}{entry.country}</small></div>
+          </article>)}
+        </div>}
     </section>
   </div>;
 }
