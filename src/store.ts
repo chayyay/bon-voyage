@@ -21,6 +21,12 @@ export type ScrapbookData = {
   format?: "story" | "page";
 };
 
+export type InstagramStoryData = {
+  template: "sage-film" | "torn-paper" | "picnic-postcard";
+  title: string;
+  photoAssignments: Record<string, string>;
+};
+
 export type Trip = {
   id: string;
   name: string;
@@ -35,6 +41,7 @@ export type Trip = {
   cover?: string;
   memories: Memory[];
   scrapbook?: ScrapbookData;
+  instagramStory?: InstagramStoryData;
 };
 
 export type Collection = { id: string; name: string; color: string; memories: number; memoryIds?: string[] };

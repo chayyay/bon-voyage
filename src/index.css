@@ -1346,3 +1346,11 @@ h2 { font-size: 23px; }
   .book-page-note { font-size: 10px; line-height: 1.35; }
   .book-page-meta, .book-page-footer { font-size: 6px; }
 }
+
+
+/* Instagram Story Studio — separate from the existing Magic and DIY scrapbook flows. */
+.journal-buttons .journal-story-button {
+  grid-column: 1 / -1;
+  background: #e8f0e5;
+  color: #536e58;
+}

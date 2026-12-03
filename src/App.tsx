@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Globe, { type GlobeInstance } from "globe.gl";
 import html2canvas from "html2canvas";
 import DestinationScene3D, { getDestinationScene } from "./DestinationScene3D";
+import TravelScrapbook, { type ScrapbookPhoto } from "./components/travel-scrapbook/TravelScrapbook";
 import {
   countryCoverPhotos,
   placeCoverPhotos,
   fileToDataUrl,
   makeId,
   type AppData,
+  type InstagramStoryData,
   type Collection,
   type Memory,
   type ProfileData,
@@ -17,7 +19,7 @@ import {
 } from "./store";
 
 type Tab = "home" | "trips" | "world" | "profile";
-type Modal = null | "create" | "trip" | "memory" | "place" | "collection" | "profile" | "story" | "scrapbookMode" | "magic" | "diy";
+type Modal = null | "create" | "trip" | "memory" | "place" | "collection" | "profile" | "story" | "scrapbookMode" | "magic" | "diy" | "storyTemplates";
 
 const Icon = ({ name, size = 20 }: { name: string; size?: number }) => {
   const paths: Record<string, React.ReactNode> = {
@@ -980,7 +982,7 @@ function CollectionDetail({ collection, memories, onBack, onRename, onToggleMemo
   </div>;
 }
 
-function Journal({ trip, onBack, onUpdate, onDelete, addMemory, createScrapbook }: { trip: Trip; onBack: () => void; onUpdate: (trip: Trip) => void; onDelete: () => void; addMemory: () => void; createScrapbook: () => void }) {
+function Journal({ trip, onBack, onUpdate, onDelete, addMemory, createScrapbook, createStory }: { trip: Trip; onBack: () => void; onUpdate: (trip: Trip) => void; onDelete: () => void; addMemory: () => void; createScrapbook: () => void; createStory: () => void }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(trip);
   const [editingMemory, setEditingMemory] = useState<string | null>(null);
@@ -999,7 +1001,7 @@ function Journal({ trip, onBack, onUpdate, onDelete, addMemory, createScrapbook 
     </div>
     <div className="journal-body">
       <div className="journal-meta"><div><span>TRAVEL WITH</span><b>{trip.companions || "Solo adventure"}</b></div><div><span>MEMORIES</span><b>{trip.memories.length}</b></div><div><span>STATUS</span><b>{trip.status}</b></div></div>
-      <div className="journal-buttons"><button onClick={addMemory}><Icon name="camera"/> Add memory</button><button onClick={createScrapbook}><Icon name="spark"/> {trip.scrapbook ? "Open scrapbook" : "Create scrapbook"}</button></div>
+      <div className="journal-buttons"><button onClick={addMemory}><Icon name="camera"/> Add memory</button><button onClick={createScrapbook}><Icon name="spark"/> {trip.scrapbook ? "Open scrapbook" : "Create scrapbook"}</button><button className="journal-story-button" onClick={createStory}><Icon name="camera"/> Make Instagram Story</button></div>
       <div className="section-title"><div><p className="eyebrow coral">DAY BY DAY</p><h2>Your travel timeline</h2></div></div>
       <div className="timeline">
         {trip.memories.map((item, index) => <article className="timeline-memory" key={item.id}>
@@ -1595,6 +1597,17 @@ export default function App() {
   const activeTrip = data.trips.find(trip => trip.id === activeTripId) || data.trips[0];
   const journalTrip = data.trips.find(trip => trip.id === journalId);
   const activeCollection = data.collections.find(collection => collection.id === activeCollectionId);
+  const storyPhotos: ScrapbookPhoto[] = useMemo(() => activeTrip
+    ? activeTrip.memories.filter(memory => Boolean(memory.media) && memory.mediaType !== "video").map((memory, index) => ({
+      id: memory.id,
+      src: memory.media!,
+      alt: memory.caption || memory.location || "Travel memory",
+      label: memory.caption || memory.location || ("Trip photo " + (index + 1)),
+    }))
+    : [], [activeTrip]);
+  const storyDate = activeTrip?.startDate
+    ? new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(new Date(activeTrip.startDate + "T00:00:00")).toUpperCase()
+    : "TRAVEL DIARY";
   const collectionMemories: CollectionMemoryEntry[] = data.trips.flatMap(trip => trip.memories.map(memory => ({ memory, tripName: trip.name, country: trip.country, quadrant: trip.quadrant })));
   const toggleCollectionMemory = (collectionId: string, memoryId: string) => setData(current => ({
     ...current,
@@ -1607,6 +1620,10 @@ export default function App() {
   }));
   const openJournal = (id: string) => { setActiveTripId(id); setJournalId(id); };
   const updateTrip = (updated: Trip) => setData(current => ({ ...current, trips: current.trips.map(trip => trip.id === updated.id ? updated : trip) }));
+  const saveInstagramStory = (value: InstagramStoryData) => {
+    if (!activeTrip) return;
+    updateTrip({ ...activeTrip, instagramStory: value });
+  };
   const saveScrapbook = (value: ScrapbookData) => {
     if (!activeTrip) return;
     updateTrip({ ...activeTrip, scrapbook: value });
@@ -1634,7 +1651,7 @@ export default function App() {
   const removeWishlistCountry = (id: string) => setData(current => ({ ...current, wishlist: current.wishlist.filter(item => item.id !== id) }));
   return <main className="app-shell">
     <div className="phone">
-      {!scrapbook && !journalTrip && !modal?.match(/^(magic|diy)$/) && <>
+      {!scrapbook && !journalTrip && !modal?.match(/^(magic|diy|storyTemplates)$/) && <>
         <div className="content">
           {tab === "home" && <Home data={data} open={open} setTab={setTab} openJournal={openJournal} openScrapbook={openTripScrapbook}/>}
           {tab === "trips" && <Trips trips={data.trips} open={open} openJournal={openJournal}/>}
@@ -1659,11 +1676,12 @@ export default function App() {
           onToggleMemory={memoryId => toggleCollectionMemory(activeCollection.id, memoryId)}
         />}
       </>}
-      {journalTrip && <Journal trip={journalTrip} onBack={() => setJournalId(null)} onUpdate={updateTrip} onDelete={() => { setData(current => ({ ...current, trips: current.trips.filter(trip => trip.id !== journalTrip.id) })); setJournalId(null); }} addMemory={() => { setActiveTripId(journalTrip.id); setModal("memory"); }} createScrapbook={() => { setActiveTripId(journalTrip.id); if (journalTrip.scrapbook) { setScrapbook(true); setJournalId(null); } else setModal("scrapbookMode"); }}/>}
+      {journalTrip && <Journal trip={journalTrip} onBack={() => setJournalId(null)} onUpdate={updateTrip} onDelete={() => { setData(current => ({ ...current, trips: current.trips.filter(trip => trip.id !== journalTrip.id) })); setJournalId(null); }} addMemory={() => { setActiveTripId(journalTrip.id); setModal("memory"); }} createScrapbook={() => { setActiveTripId(journalTrip.id); if (journalTrip.scrapbook) { setScrapbook(true); setJournalId(null); } else setModal("scrapbookMode"); }} createStory={() => { setActiveTripId(journalTrip.id); setJournalId(null); setModal("storyTemplates"); }}/>}
       {scrapbook && <Scrapbook trip={activeTrip} close={() => setScrapbook(false)} openStory={() => setModal("scrapbookMode")}/>}
       {modal === "magic" && activeTrip && <MagicBuilder trip={activeTrip} close={() => setModal("scrapbookMode")} save={saveScrapbook}/>}
       {modal === "diy" && activeTrip && <DiyBuilder trip={activeTrip} close={() => setModal("scrapbookMode")} save={saveScrapbook}/>}
-      {modal && !["magic", "diy"].includes(modal) && <ActionModal modal={modal} close={() => setModal(null)} setModal={setModal} data={data} activeTripId={activeTripId} addTrip={addTrip} addMemory={addMemory} addCollection={collection => setData(current => ({ ...current, collections: [...current.collections, { ...collection, memoryIds: [] }] }))} addPlace={place => setData(current => ({ ...current, places: [...current.places, place] }))} updateProfile={profile => setData(current => ({ ...current, profile }))}/>}
+      {modal === "storyTemplates" && activeTrip && <div className="full-screen builder-screen ts-story-screen"><TravelScrapbook photos={storyPhotos} title={activeTrip.instagramStory?.title || (activeTrip.destination + " photo dump")} location={[activeTrip.destination, activeTrip.country].filter(Boolean).join(", ")} date={storyDate} saved={activeTrip.instagramStory} onClose={() => { setModal(null); setJournalId(activeTrip.id); }} onSave={saveInstagramStory}/></div>}
+      {modal && !["magic", "diy", "storyTemplates"].includes(modal) && <ActionModal modal={modal} close={() => setModal(null)} setModal={setModal} data={data} activeTripId={activeTripId} addTrip={addTrip} addMemory={addMemory} addCollection={collection => setData(current => ({ ...current, collections: [...current.collections, { ...collection, memoryIds: [] }] }))} addPlace={place => setData(current => ({ ...current, places: [...current.places, place] }))} updateProfile={profile => setData(current => ({ ...current, profile }))}/>}
       {stampAward && <div className="stamp-award"><div className="award-stamp"><span>NEW ENTRY</span><b>✦</b><h3>{stampAward}</h3></div><div><p>Passport stamp awarded!</p><span>Your first {stampAward} trip has a new stamp.</span></div></div>}
     </div>
   </main>;

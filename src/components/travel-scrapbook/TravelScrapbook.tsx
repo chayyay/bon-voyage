@@ -1,0 +1,440 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import html2canvas from "html2canvas";
+import type { InstagramStoryData } from "../../store";
+import "./TravelScrapbook.css";
+
+export type ScrapbookPhoto = {
+  id: string;
+  src: string;
+  alt?: string;
+  label?: string;
+};
+
+export type ScrapbookTemplate = "sage-film" | "torn-paper" | "picnic-postcard";
+
+type PhotoSlot = { id: string; label: string };
+
+const TEMPLATE_SLOTS: Record<ScrapbookTemplate, PhotoSlot[]> = {
+  "sage-film": [
+    { id: "hero", label: "Background photo" },
+    { id: "film-1", label: "Film photo 1" },
+    { id: "film-2", label: "Film photo 2" },
+    { id: "film-3", label: "Film photo 3" },
+  ],
+  "torn-paper": [
+    { id: "torn-1", label: "Top-left photo" },
+    { id: "torn-2", label: "Top-right photo" },
+    { id: "torn-3", label: "Middle-left photo" },
+    { id: "torn-4", label: "Middle-right photo" },
+    { id: "torn-5", label: "Bottom-left photo" },
+    { id: "torn-6", label: "Bottom-right photo" },
+  ],
+  "picnic-postcard": [
+    { id: "picnic-hero", label: "Main photo" },
+    { id: "picnic-1", label: "Postcard photo 1" },
+    { id: "picnic-2", label: "Postcard photo 2" },
+    { id: "picnic-3", label: "Postcard photo 3" },
+  ],
+};
+
+const TEMPLATE_OPTIONS: {
+  id: ScrapbookTemplate;
+  name: string;
+  description: string;
+}[] = [
+  {
+    id: "sage-film",
+    name: "Sage film strip",
+    description: "A full-bleed memory with a green film rail and pink title label",
+  },
+  {
+    id: "torn-paper",
+    name: "Torn-paper photodump",
+    description: "Layered snapshots, paper edges and cutout lettering",
+  },
+  {
+    id: "picnic-postcard",
+    name: "Picnic postcard",
+    description: "Cream paper, polka dots, postcard frames and a gingham bow",
+  },
+];
+
+type TravelScrapbookProps = {
+  photos: ScrapbookPhoto[];
+  title: string;
+  location: string;
+  date: string;
+  saved?: InstagramStoryData;
+  onClose: () => void;
+  onSave: (value: InstagramStoryData) => void;
+};
+
+function PhotoFrame({
+  photo,
+  label,
+  className = "",
+}: {
+  photo?: ScrapbookPhoto;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <div className={"ts-photo-frame " + className} aria-label={label}>
+      {photo ? (
+        <img
+          src={photo.src}
+          alt={photo.alt || label}
+          crossOrigin="anonymous"
+          draggable={false}
+        />
+      ) : (
+        <div className="ts-photo-placeholder">
+          <span className="ts-placeholder-mark">＋</span>
+          <span>{label}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function TravelScrapbook({
+  photos,
+  title,
+  location,
+  date,
+  saved,
+  onClose,
+  onSave,
+}: TravelScrapbookProps) {
+  const [template, setTemplate] = useState<ScrapbookTemplate>(saved?.template || "sage-film");
+  const [storyTitle, setStoryTitle] = useState(saved?.title || title);
+  const [photoAssignments, setPhotoAssignments] = useState<Record<string, string>>(
+    () => saved?.photoAssignments || {},
+  );
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+  const [saveNotice, setSaveNotice] = useState("");
+  const stageRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setStoryTitle(saved?.title || title);
+  }, [saved?.title, title]);
+
+  useEffect(() => {
+    if (photos.length === 0) return;
+
+    setPhotoAssignments((current) => {
+      const next = { ...current };
+      let changed = false;
+
+      (Object.keys(TEMPLATE_SLOTS) as ScrapbookTemplate[]).forEach((templateId) => {
+        TEMPLATE_SLOTS[templateId].forEach((slot, index) => {
+          const key = templateId + ":" + slot.id;
+          const existingId = next[key];
+          const existingStillExists = photos.some((photo) => photo.id === existingId);
+
+          if (!existingStillExists) {
+            const fallback = photos[index];
+            if (fallback) next[key] = fallback.id;
+            else delete next[key];
+            changed = true;
+          }
+        });
+      });
+
+      return changed ? next : current;
+    });
+  }, [photos]);
+
+  const activeSlots = useMemo(() => TEMPLATE_SLOTS[template], [template]);
+
+  const getPhoto = (slotId: string, fallbackIndex: number) => {
+    const selectedId = photoAssignments[template + ":" + slotId];
+    return photos.find((photo) => photo.id === selectedId) || photos[fallbackIndex];
+  };
+
+  const assignPhoto = (slotId: string, photoId: string) => {
+    setPhotoAssignments((current) => ({
+      ...current,
+      [template + ":" + slotId]: photoId,
+    }));
+    setSaveNotice("");
+  };
+
+  const changeTemplate = (nextTemplate: ScrapbookTemplate) => {
+    setTemplate(nextTemplate);
+    setSaveNotice("");
+  };
+
+  const handleSave = () => {
+    onSave({ template, title: storyTitle, photoAssignments });
+    setSaveNotice("Your Story Studio layout has been saved to this trip.");
+  };
+
+  const handleExport = async () => {
+    const stage = stageRef.current;
+    if (!stage || photos.length === 0 || isExporting) return;
+
+    setIsExporting(true);
+    setExportError("");
+
+    try {
+      const bounds = stage.getBoundingClientRect();
+      const rendered = await html2canvas(stage, {
+        backgroundColor: "#f4f0e8",
+        scale: 1080 / bounds.width,
+        useCORS: true,
+        allowTaint: false,
+        logging: false,
+      });
+
+      const output = document.createElement("canvas");
+      output.width = 1080;
+      output.height = 1920;
+      const context = output.getContext("2d");
+      if (!context) throw new Error("Image export is not supported in this browser.");
+
+      context.drawImage(rendered, 0, 0, output.width, output.height);
+      const blob = await new Promise<Blob | null>((resolve) => output.toBlob(resolve, "image/png"));
+      if (!blob) throw new Error("The story image could not be created.");
+
+      const safeDestination = location.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "travel";
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "bon-voyage-" + safeDestination + "-instagram-story.png";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    } catch (error) {
+      console.error("Bon Voyage Story Studio export failed:", error);
+      setExportError("Couldn't export this collage. Check the photo files and try again.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const renderPhoto = (
+    slotId: string,
+    index: number,
+    label: string,
+    className: string,
+  ) => (
+    <PhotoFrame
+      key={slotId}
+      photo={getPhoto(slotId, index)}
+      label={label}
+      className={className}
+    />
+  );
+
+  return (
+    <section className="ts-editor">
+      <header className="ts-header">
+        <div className="ts-heading-row">
+          <button
+            type="button"
+            className="ts-close-button"
+            onClick={onClose}
+            aria-label="Back to trip journal"
+          >
+            ←
+          </button>
+          <div>
+            <p className="ts-eyebrow">BON VOYAGE · STORY STUDIO</p>
+            <h2>Make a travel story</h2>
+            <p className="ts-header-copy">
+              Turn your trip photos into a scrapbook-style Instagram Story.
+            </p>
+          </div>
+        </div>
+        <div className="ts-header-actions">
+          <button type="button" className="ts-save-button" onClick={handleSave}>
+            Save layout
+          </button>
+          <button
+            type="button"
+            className="ts-export-button"
+            onClick={handleExport}
+            disabled={photos.length === 0 || isExporting}
+          >
+            {isExporting ? "Preparing…" : "Download story ↗"}
+          </button>
+        </div>
+      </header>
+
+      <div className="ts-workspace">
+        <div className="ts-preview-column">
+          <div className="ts-preview-backdrop">
+            <div
+              ref={stageRef}
+              className={"ts-stage ts-stage--" + template}
+              aria-label={
+                (TEMPLATE_OPTIONS.find((item) => item.id === template)?.name || "Scrapbook") +
+                " Instagram Story preview"
+              }
+            >
+              {template === "sage-film" && (
+                <>
+                  {renderPhoto("hero", 0, "Background photo", "ts-sage-background")}
+                  <div className="ts-sage-wash" />
+                  <div className="ts-sage-film">
+                    {renderPhoto("film-1", 1, "Film photo 1", "ts-sage-film-photo")}
+                    {renderPhoto("film-2", 2, "Film photo 2", "ts-sage-film-photo")}
+                    {renderPhoto("film-3", 3, "Film photo 3", "ts-sage-film-photo")}
+                  </div>
+                  <div className="ts-sage-title">
+                    <span className="ts-sage-script">{date}</span>
+                    <span className="ts-sage-pill">{storyTitle || "photo dump"}</span>
+                    <span className="ts-sage-location">{location}</span>
+                  </div>
+                  <span className="ts-sage-star" aria-hidden="true">✦</span>
+                  <span className="ts-sage-flower" aria-hidden="true">✿</span>
+                  <span className="ts-sage-arrow" aria-hidden="true">↗</span>
+                </>
+              )}
+
+              {template === "torn-paper" && (
+                <>
+                  {renderPhoto("torn-1", 0, "Top-left photo", "ts-torn-photo ts-torn-photo--1")}
+                  {renderPhoto("torn-2", 1, "Top-right photo", "ts-torn-photo ts-torn-photo--2")}
+                  {renderPhoto("torn-3", 2, "Middle-left photo", "ts-torn-photo ts-torn-photo--3")}
+                  {renderPhoto("torn-4", 3, "Middle-right photo", "ts-torn-photo ts-torn-photo--4")}
+                  {renderPhoto("torn-5", 4, "Bottom-left photo", "ts-torn-photo ts-torn-photo--5")}
+                  {renderPhoto("torn-6", 5, "Bottom-right photo", "ts-torn-photo ts-torn-photo--6")}
+                  <div className="ts-torn-title" aria-label={"Photo dump: " + storyTitle}>
+                    <span>photo</span>
+                    <strong>dump</strong>
+                  </div>
+                  <div className="ts-torn-caption">
+                    <span>{storyTitle}</span>
+                    <small>{location} · {date}</small>
+                  </div>
+                  <span className="ts-torn-tape ts-torn-tape--one" aria-hidden="true" />
+                  <span className="ts-torn-tape ts-torn-tape--two" aria-hidden="true" />
+                  <span className="ts-torn-flower" aria-hidden="true">✿</span>
+                </>
+              )}
+
+              {template === "picnic-postcard" && (
+                <>
+                  {renderPhoto("picnic-hero", 0, "Main photo", "ts-picnic-main-photo")}
+                  <div className="ts-picnic-paper">
+                    <div className="ts-picnic-heading">
+                      <span className="ts-picnic-script">postcards from</span>
+                      <strong>{storyTitle || location}</strong>
+                      <small>{location}</small>
+                    </div>
+                    <div className="ts-picnic-stack">
+                      {renderPhoto("picnic-1", 1, "Postcard photo 1", "ts-polaroid ts-polaroid--one")}
+                      {renderPhoto("picnic-2", 2, "Postcard photo 2", "ts-polaroid ts-polaroid--two")}
+                      {renderPhoto("picnic-3", 3, "Postcard photo 3", "ts-polaroid ts-polaroid--three")}
+                    </div>
+                    <span className="ts-picnic-bow" aria-hidden="true"><i /></span>
+                    <span className="ts-picnic-stamp" aria-hidden="true">✿</span>
+                    <span className="ts-picnic-date">{date}</span>
+                  </div>
+                  <span className="ts-picnic-wax" aria-hidden="true">✿</span>
+                </>
+              )}
+            </div>
+          </div>
+          <p className="ts-preview-note">Instagram Story · 9:16 · exports at 1080 × 1920 px</p>
+        </div>
+
+        <aside className="ts-controls">
+          <div className="ts-control-section">
+            <p className="ts-section-label">01 / Choose a style</p>
+            <div className="ts-template-list">
+              {TEMPLATE_OPTIONS.map((option) => (
+                <button
+                  type="button"
+                  key={option.id}
+                  className={"ts-template-option" + (template === option.id ? " is-active" : "")}
+                  onClick={() => changeTemplate(option.id)}
+                  aria-pressed={template === option.id}
+                >
+                  <span className={"ts-template-swatch ts-template-swatch--" + option.id} />
+                  <span className="ts-template-text">
+                    <strong>{option.name}</strong>
+                    <small>{option.description}</small>
+                  </span>
+                  <span className="ts-template-check">{template === option.id ? "✓" : ""}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="ts-control-section">
+            <p className="ts-section-label">02 / Personalise your story</p>
+            <label className="ts-field">
+              <span>Story title</span>
+              <input
+                value={storyTitle}
+                maxLength={28}
+                onChange={(event) => {
+                  setStoryTitle(event.target.value);
+                  setSaveNotice("");
+                }}
+                placeholder="e.g. A weekend in Kyoto"
+              />
+            </label>
+            <div className="ts-trip-meta">
+              <span>{location}</span>
+              <span>{date}</span>
+            </div>
+          </div>
+
+          <div className="ts-control-section">
+            <div className="ts-photo-section-heading">
+              <p className="ts-section-label">03 / Change the photos</p>
+              <span>{activeSlots.length} frames</span>
+            </div>
+            {photos.length > 0 ? (
+              <div className="ts-photo-selectors">
+                {activeSlots.map((slot, index) => {
+                  const selectedPhoto = getPhoto(slot.id, index);
+                  return (
+                    <label className="ts-field ts-photo-field" key={slot.id}>
+                      <span>{slot.label}</span>
+                      <select
+                        value={selectedPhoto?.id || ""}
+                        onChange={(event) => assignPhoto(slot.id, event.target.value)}
+                      >
+                        {!selectedPhoto && <option value="">Choose a photo</option>}
+                        {photos.map((photo, photoIndex) => (
+                          <option value={photo.id} key={photo.id}>
+                            {photo.label || photo.alt || "Trip photo " + (photoIndex + 1)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="ts-empty-message">
+                Add photo memories to this trip first. They'll appear here as replaceable frames.
+              </p>
+            )}
+          </div>
+
+          {saveNotice && <p className="ts-save-notice" role="status">{saveNotice}</p>}
+          {exportError && <p className="ts-export-error" role="alert">{exportError}</p>}
+          <button
+            type="button"
+            className="ts-export-button ts-export-button--wide"
+            onClick={handleExport}
+            disabled={photos.length === 0 || isExporting}
+          >
+            {isExporting ? "Preparing your story…" : "Export Instagram Story ↗"}
+          </button>
+          <p className="ts-privacy-note">
+            Your photos stay in this trip. Saving the layout stores your template and photo choices; exporting downloads a PNG.
+          </p>
+        </aside>
+      </div>
+    </section>
+  );
+}
