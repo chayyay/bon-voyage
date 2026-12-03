@@ -956,7 +956,9 @@ export default function App() {
     setScrapbook(true);
   };
   const addTrip = (trip: Trip) => {
-    const newCountry = !data.trips.some(item => item.country.toLowerCase() === trip.country.toLowerCase());
+    const newCountry = trip.status !== "Upcoming" && !data.trips.some(
+      item => item.status !== "Upcoming" && normalizeCountry(item.country) === normalizeCountry(trip.country),
+    );
     setData(current => ({ ...current, trips: [trip, ...current.trips] }));
     setActiveTripId(trip.id);
     if (newCountry) {
