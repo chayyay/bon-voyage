@@ -737,11 +737,19 @@ function MyWorld({ data, open, openScrapbook, openJournal, onAddToWishlist, remo
   </div>;
 }
 
+function profileInitials(name: string) {
+  const parts = name.trim().split(/\\s+/).filter(Boolean);
+  if (parts.length === 0) return "BV";
+  return (parts.length === 1
+    ? parts[0].slice(0, 2)
+    : parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
 function Profile({ data, open, renameCollection }: { data: AppData; open: (m: Modal) => void; renameCollection: (id: string, name: string) => void }) {
   return <div className="screen profile-screen">
     <AppHeader title="Profile" eyebrow="YOUR TRAVEL IDENTITY" action={<button className="round-button create-trigger" onClick={() => open("create")} aria-label="Create something new"><Icon name="plus" size={23}/></button>}/>
     <div className="profile-card">
-      <div className="profile-avatar">AM<span>✦</span></div>
+      <div className="profile-avatar">{profileInitials(data.profile.name)}<span>✦</span></div>
       <h2>{data.profile.name}</h2><p>{data.profile.username} · {data.profile.home}</p><em>“{data.profile.bio}”</em>
       <div className="level"><span>Wanderer · Level 8</span><div><i/></div></div>
       <div className="profile-stats"><div><b>{data.trips.length + 7}</b><span>Trips</span></div><div><b>{data.places.length + 26}</b><span>Places</span></div><div><b>{data.trips.reduce((sum, trip) => sum + trip.memories.length, 0) + 340}</b><span>Photos</span></div></div>
