@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Globe, { type GlobeInstance } from "globe.gl";
+import html2canvas from "html2canvas";
 import DestinationScene3D from "./DestinationScene3D";
 import {
   fileToDataUrl,
@@ -635,34 +636,218 @@ function MagicBuilder({ trip, close, save }: { trip: Trip; close: () => void; sa
 }
 
 function DiyBuilder({ trip, close, save }: { trip: Trip; close: () => void; save: (scrapbook: ScrapbookData) => void }) {
-  const initialItems = trip.memories.slice(0, 2).map((item, index) => ({ id: item.id, type: "photo" as const, value: item.media || `q${(trip.quadrant + index) % 4}`, x: 12 + index * 38, y: 18 + index * 28, rotate: index ? 6 : -5 }));
-  const [items, setItems] = useState<ScrapbookData["items"]>(initialItems);
-  const [background, setBackground] = useState("paper");
+  const savedDiy = trip.scrapbook?.mode === "diy" ? trip.scrapbook : undefined;
+  const initialItems: ScrapbookData["items"] = [
+    { id: makeId("country"), type: "text", value: trip.country.toUpperCase(), x: 8, y: 12, rotate: 0, style: "country" },
+    { id: makeId("trip-title"), type: "text", value: trip.name, x: 8, y: 18, rotate: 0, style: "title" },
+    ...trip.memories.slice(0, 2).map((item, index) => ({
+      id: item.id,
+      type: "photo" as const,
+      value: item.media || "q" + ((trip.quadrant + index) % 4),
+      x: index === 0 ? 8 : 54,
+      y: index === 0 ? 33 : 62,
+      rotate: index ? 5 : -4,
+    })),
+  ];
+  const [items, setItems] = useState<ScrapbookData["items"]>(() => savedDiy ? savedDiy.items : initialItems);
+  const [background, setBackground] = useState(savedDiy?.background || "paper");
+  const [format, setFormat] = useState<"story" | "page">(savedDiy?.format || "story");
   const [selected, setSelected] = useState<string | null>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(savedDiy?.story || "");
+  const [sharing, setSharing] = useState(false);
+  const [shareNotice, setShareNotice] = useState("");
+  const canvasRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: string; dx: number; dy: number } | null>(null);
+
   const move = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!drag.current) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const x = ((event.clientX - rect.left) / rect.width) * 100 - drag.current.dx;
     const y = ((event.clientY - rect.top) / rect.height) * 100 - drag.current.dy;
-    setItems(current => current.map(item => item.id === drag.current?.id ? { ...item, x: Math.max(0, Math.min(82, x)), y: Math.max(0, Math.min(82, y)) } : item));
+    setItems(current => current.map(item => item.id === drag.current?.id
+      ? { ...item, x: Math.max(0, Math.min(88, x)), y: Math.max(0, Math.min(88, y)) }
+      : item));
   };
-  const addItem = (type: "photo" | "text" | "sticker" | "tape", value: string) => setItems(current => [...current, { id: makeId(type), type, value, x: 35, y: 42, rotate: type === "tape" ? -8 : 0 }]);
+
+  const addItem = (type: "photo" | "text" | "sticker" | "tape", value: string) => {
+    const id = makeId(type);
+    setItems(current => [...current, { id, type, value, x: 35, y: 42, rotate: type === "tape" ? -8 : 0 }]);
+    setSelected(id);
+  };
+
+  const shareStory = async () => {
+    const target = canvasRef.current;
+    if (!target || sharing) return;
+    setSharing(true);
+    setShareNotice("");
+    try {
+      const rendered = await html2canvas(target, {
+        backgroundColor: null,
+        scale: 1080 / target.clientWidth,
+        useCORS: true,
+        allowTaint: false,
+        logging: false,
+        onclone: clonedDocument => {
+          clonedDocument.querySelector(".diy-canvas")?.classList.add("is-exporting");
+        },
+      });
+      const exportCanvas = document.createElement("canvas");
+      exportCanvas.width = 1080;
+      exportCanvas.height = format === "story" ? 1920 : 1350;
+      const context = exportCanvas.getContext("2d");
+      if (!context) throw new Error("Image export is not supported in this browser.");
+      context.drawImage(rendered, 0, 0, exportCanvas.width, exportCanvas.height);
+      const blob = await new Promise<Blob | null>(resolve => exportCanvas.toBlob(resolve, "image/png"));
+      if (!blob) throw new Error("The story image could not be created.");
+
+      const safeDestination = trip.destination.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "travel";
+      const fileName = "bon-voyage-" + safeDestination + (format === "story" ? "-instagram-story.png" : "-scrapbook-page.png");
+      const file = new File([blob], fileName, { type: "image/png" });
+      const shareData: ShareData = {
+        files: [file],
+        title: trip.destination + " · Bon Voyage",
+        text: "Made with Bon Voyage",
+      };
+      const supportsFileShare = typeof navigator.share === "function"
+        && (typeof navigator.canShare !== "function" || navigator.canShare({ files: [file] }));
+
+      if (supportsFileShare) {
+        try {
+          await navigator.share(shareData);
+          setShareNotice("Your image is ready to post. Choose Instagram from the share sheet.");
+          return;
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") {
+            setShareNotice("Sharing cancelled.");
+            return;
+          }
+        }
+      }
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      setShareNotice("Story image downloaded. Open Instagram and add it to your Story.");
+    } catch (error) {
+      console.error("Bon Voyage story export failed", error);
+      setShareNotice("Could not prepare the image. Please try again.");
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  const saveDesign = () => save({
+    mode: "diy",
+    template: format === "story" ? "Instagram Story 9:16" : "Custom scrapbook page",
+    title: trip.name,
+    story: text,
+    background,
+    format,
+    items,
+  });
+
   return <div className="full-screen builder-screen diy-builder">
-    <div className="builder-nav"><button onClick={close}><Icon name="back"/></button><div><p>DIY scrapbook</p><span>Drag pieces to arrange</span></div><button onClick={() => save({ mode: "diy", template: "Custom", title: trip.name, story: text, background, items })}>Save</button></div>
-    <div className="diy-toolbar five-tools"><label><Icon name="camera"/> Photo<input type="file" accept="image/*" onChange={async event => { const file = event.target.files?.[0]; if (file) addItem("photo", await fileToDataUrl(file)); }}/></label><button onClick={() => addItem("text", text || "A day to remember")}><Icon name="text"/> Text</button><button onClick={() => addItem("sticker", "✿")}><Icon name="sticker"/> Sticker</button><button onClick={() => addItem("tape", "")}>▰ Tape</button><button onClick={() => selected && setItems(items.filter(item => item.id !== selected))}><Icon name="trash"/> Remove</button></div>
-    <div className={`diy-canvas diy-${background}`} onPointerMove={move} onPointerUp={() => { drag.current = null; }} onPointerLeave={() => { drag.current = null; }}>
-      <div className="diy-title"><span>{trip.country.toUpperCase()}</span><h2>{trip.name}</h2></div>
-      {items.map((item, index) => <button key={item.id} className={`diy-item diy-item-${item.type} ${selected === item.id ? "selected" : ""}`} style={{ left: `${item.x}%`, top: `${item.y}%`, transform: `rotate(${item.rotate}deg)` }} onPointerDown={event => { const rect = event.currentTarget.parentElement!.getBoundingClientRect(); drag.current = { id: item.id, dx: ((event.clientX - event.currentTarget.getBoundingClientRect().left) / rect.width) * 100, dy: ((event.clientY - event.currentTarget.getBoundingClientRect().top) / rect.height) * 100 }; setSelected(item.id); event.currentTarget.setPointerCapture(event.pointerId); }}>
-        {item.type === "photo" ? item.value.startsWith("q") ? <Photo quadrant={Number(item.value.slice(1))}/> : <img src={item.value} alt="Travel memory"/> : item.type === "sticker" ? item.value : item.type === "tape" ? "" : item.value}
-        {item.type === "photo" && <span>{trip.memories[index]?.caption || "wish you were here"}</span>}
-      </button>)}
+    <div className="builder-nav">
+      <button type="button" onClick={close} aria-label="Back"><Icon name="back"/></button>
+      <div className="builder-nav-title"><p>DIY scrapbook</p><span>Drag pieces to arrange</span></div>
+      <div className="builder-nav-actions">
+        <button type="button" className="diy-share-button" onClick={shareStory} disabled={sharing}>
+          {sharing ? "Preparing…" : <><Icon name="share" size={14}/> Share</>}
+        </button>
+        <button type="button" className="diy-save-button" onClick={saveDesign}>Save</button>
+      </div>
     </div>
-    <div className="diy-controls"><div>{["paper", "sky", "lavender", "blush", "sage"].map(color => <button className={`swatch swatch-${color} ${background === color ? "active" : ""}`} key={color} onClick={() => setBackground(color)} aria-label={`${color} background`}/>)}</div><input value={text} onChange={event => setText(event.target.value)} placeholder="Type a caption, then tap Text"/></div>
+
+    <div className="diy-toolbar five-tools">
+      <label><Icon name="camera"/> Photo<input type="file" accept="image/*" onChange={async event => {
+        const file = event.target.files?.[0];
+        if (file) addItem("photo", await fileToDataUrl(file));
+      }}/></label>
+      <button type="button" onClick={() => addItem("text", text || "A day to remember")}><Icon name="text"/> Text</button>
+      <button type="button" onClick={() => addItem("sticker", "✿")}><Icon name="sticker"/> Sticker</button>
+      <button type="button" onClick={() => addItem("tape", "")}>▰ Tape</button>
+      <button type="button" disabled={!selected} onClick={() => {
+        if (!selected) return;
+        setItems(current => current.filter(item => item.id !== selected));
+        setSelected(null);
+      }}><Icon name="trash"/> Remove</button>
+    </div>
+
+    <div className="diy-format-switch" role="group" aria-label="Canvas format">
+      <button type="button" className={format === "story" ? "active" : ""} onClick={() => setFormat("story")}>
+        Instagram Story <small>9:16</small>
+      </button>
+      <button type="button" className={format === "page" ? "active" : ""} onClick={() => setFormat("page")}>
+        Scrapbook page <small>4:5</small>
+      </button>
+    </div>
+
+    <div className="diy-canvas-stage">
+      <div
+        ref={canvasRef}
+        className={"diy-canvas diy-" + background + " diy-format-" + format}
+        onPointerMove={move}
+        onPointerUp={() => { drag.current = null; }}
+        onPointerCancel={() => { drag.current = null; }}
+        onPointerLeave={() => { drag.current = null; }}
+        aria-label={format === "story" ? "Instagram Story canvas, 9 by 16" : "Scrapbook page canvas"}
+      >
+        {items.map(item => <button
+          type="button"
+          key={item.id}
+          className={"diy-item diy-item-" + item.type
+            + (item.type === "text" ? " diy-item-text-" + (item.style || "normal") : "")
+            + (selected === item.id ? " selected" : "")}
+          style={{
+            left: item.x + "%",
+            top: item.y + "%",
+            transform: "rotate(" + item.rotate + "deg)",
+          }}
+          onPointerDown={event => {
+            event.preventDefault();
+            const rect = event.currentTarget.parentElement!.getBoundingClientRect();
+            drag.current = {
+              id: item.id,
+              dx: ((event.clientX - event.currentTarget.getBoundingClientRect().left) / rect.width) * 100,
+              dy: ((event.clientY - event.currentTarget.getBoundingClientRect().top) / rect.height) * 100,
+            };
+            setSelected(item.id);
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+        >
+          {item.type === "photo"
+            ? item.value.startsWith("q")
+              ? <Photo quadrant={Number(item.value.slice(1))}/>
+              : <img src={item.value} alt="Travel memory"/>
+            : item.type === "sticker"
+              ? item.value
+              : item.type === "tape"
+                ? ""
+                : <span className="diy-text-content">{item.value}</span>}
+          {item.type === "photo" && <span>{trip.memories.find(memory => memory.id === item.id)?.caption || "wish you were here"}</span>}
+        </button>)}
+        <div className="diy-brand-mark">MADE WITH BON VOYAGE <span>✦</span></div>
+      </div>
+    </div>
+
+    <div className="diy-controls">
+      <div>{["paper", "sky", "lavender", "blush", "sage"].map(color => <button
+        type="button"
+        className={"swatch swatch-" + color + (background === color ? " active" : "")}
+        key={color}
+        onClick={() => setBackground(color)}
+        aria-label={color + " background"}
+      />)}</div>
+      <input value={text} onChange={event => setText(event.target.value)} placeholder="Type a caption, then tap Text" aria-label="New text caption"/>
+    </div>
+    {shareNotice && <p className="diy-share-status" role="status" aria-live="polite">{shareNotice}</p>}
   </div>;
 }
-
 function Scrapbook({ trip, close, openStory }: { trip?: Trip; close: () => void; openStory: () => void }) {
   const [page, setPage] = useState(0);
   const memories = trip?.memories.length ? trip.memories : [];
