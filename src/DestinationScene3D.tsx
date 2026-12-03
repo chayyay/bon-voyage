@@ -1187,19 +1187,19 @@ function buildBaliBeach(parent: THREE.Group, palette: typeof palettes[T]) {
 
 function buildBorobudur(parent: THREE.Group, palette: typeof palettes[T]) {
   const temple = new THREE.Group();
-  temple.position.set(0.02, 0.06, -1.46);
-  temple.scale.setScalar(0.64);
+  temple.position.set(0.02, 0.06, -0.92);
+  temple.scale.setScalar(0.96);
   parent.add(temple);
 
-  // Garden plinth and the receding square terraces of Borobudur.
-  addBox(temple, 0, 0, 0, 2.45, 0.07, 2.05, "#a9c28f");
+  // Larger garden plinth and monumental receding terraces make Borobudur the scene's focal point.
+  addBox(temple, 0, 0, 0, 3.05, 0.08, 2.62, "#a9c28f");
   const stone = "#c8a779";
   const stoneLight = "#dfc391";
   const levels = [
-    { width: 1.95, depth: 1.70, height: 0.20, y: 0.07 },
-    { width: 1.68, depth: 1.48, height: 0.18, y: 0.27 },
-    { width: 1.40, depth: 1.24, height: 0.17, y: 0.45 },
-    { width: 1.12, depth: 1.02, height: 0.16, y: 0.62 },
+    { width: 2.48, depth: 2.12, height: 0.22, y: 0.08 },
+    { width: 2.12, depth: 1.82, height: 0.21, y: 0.31 },
+    { width: 1.76, depth: 1.52, height: 0.19, y: 0.53 },
+    { width: 1.42, depth: 1.24, height: 0.18, y: 0.73 },
   ];
   levels.forEach((level, index) => {
     addBox(
@@ -1226,9 +1226,9 @@ function buildBorobudur(parent: THREE.Group, palette: typeof palettes[T]) {
 
   // Three circular upper terraces and their bell-shaped stupas.
   const circularLevels = [
-    { radius: 0.54, y: 0.82 },
-    { radius: 0.43, y: 0.99 },
-    { radius: 0.32, y: 1.16 },
+    { radius: 0.70, y: 0.94 },
+    { radius: 0.56, y: 1.16 },
+    { radius: 0.42, y: 1.37 },
   ];
   circularLevels.forEach((level, index) => {
     addCylinder(temple, 0, level.y, -0.04, level.radius, level.radius + 0.07, 0.13, index === 2 ? stoneLight : stone, 12);
@@ -1236,17 +1236,17 @@ function buildBorobudur(parent: THREE.Group, palette: typeof palettes[T]) {
 
   for (let index = 0; index < 6; index++) {
     const angle = (index / 6) * Math.PI * 2;
-    const x = Math.cos(angle) * 0.43;
-    const z = -0.04 + Math.sin(angle) * 0.43;
-    addCylinder(temple, x, 1.12, z, 0.075, 0.105, 0.16, "#d5b987", 8);
-    addSphere(temple, x, 1.34, z, 0.105, 0.12, 0.105, "#d8c092");
-    addCone(temple, x, 1.43, z, 0.095, 0.13, "#b89569", 8);
+    const x = Math.cos(angle) * 0.56;
+    const z = -0.04 + Math.sin(angle) * 0.56;
+    addCylinder(temple, x, 1.34, z, 0.09, 0.12, 0.18, "#d5b987", 8);
+    addSphere(temple, x, 1.58, z, 0.12, 0.14, 0.12, "#d8c092");
+    addCone(temple, x, 1.69, z, 0.105, 0.15, "#b89569", 8);
   }
 
   // The central main stupa rises above the upper terrace.
-  addCylinder(temple, 0, 1.28, -0.04, 0.17, 0.23, 0.25, "#d8bf91", 10);
-  addSphere(temple, 0, 1.68, -0.04, 0.22, 0.25, 0.22, "#e0c99b");
-  addCone(temple, 0, 1.88, -0.04, 0.105, 0.19, "#b89569", 8);
+  addCylinder(temple, 0, 1.52, -0.04, 0.23, 0.30, 0.30, "#d8bf91", 10);
+  addSphere(temple, 0, 1.96, -0.04, 0.29, 0.33, 0.29, "#e0c99b");
+  addCone(temple, 0, 2.24, -0.04, 0.14, 0.24, "#b89569", 8);
 
   // Front stairway and small stone reliefs give the base its temple detail.
   for (let step = 0; step < 4; step++) {
