@@ -179,22 +179,90 @@ export default function TravelScrapbook({
     setExportError("");
 
     try {
+      await document.fonts.ready;
+      const images = Array.from(stage.querySelectorAll("img"));
+      await Promise.all(images.map(async image => {
+        await image.decode();
+        if (!image.naturalWidth || !image.naturalHeight) throw new Error("Photo failed to load.");
+      }));
       const bounds = stage.getBoundingClientRect();
-      const rendered = await html2canvas(stage, {
-        backgroundColor: "#f4f0e8",
-        scale: 1080 / bounds.width,
-        useCORS: true,
-        allowTaint: false,
-        logging: false,
-      });
+      const width = stage.offsetWidth;
+      const height = width * 16 / 9;
+      if (!width || !bounds.height) throw new Error("Story preview is not visible.");
 
+      // html2canvas does not reliably support object-fit or several scrapbook CSS effects.
+      // Freeze the browser-resolved layout, retaining exact preview proportions.
+      const clone = stage.cloneNode(true) as HTMLDivElement;
+      const originalNodes = [stage, ...Array.from(stage.querySelectorAll<HTMLElement | SVGElement>("*"))];
+      const clonedNodes = [clone, ...Array.from(clone.querySelectorAll<HTMLElement | SVGElement>("*"))];
+      const pseudoRules: string[] = [];
+      const copyStyle = (from: CSSStyleDeclaration, to: CSSStyleDeclaration) => {
+        for (let i = 0; i < from.length; i++) {
+          const property = from.item(i);
+          to.setProperty(property, from.getPropertyValue(property));
+        }
+      };
+      originalNodes.forEach((node, index) => {
+        const target = clonedNodes[index];
+        copyStyle(getComputedStyle(node), target.style);
+        target.setAttribute("data-export-node", String(index));
+        for (const pseudo of ["::before", "::after"]) {
+          const computed = getComputedStyle(node, pseudo);
+          if (computed.content === "none" || computed.content === "normal") continue;
+          const declarations = Array.from(computed).map(key => key + ":" + computed.getPropertyValue(key) + ";").join("");
+          pseudoRules.push('[data-export-node="' + index + '"]' + pseudo + "{" + declarations + "}");
+        }
+      });
+      Object.assign(clone.style, { width: width + "px", height: height + "px", minWidth: "0", maxWidth: "none", minHeight: "0", maxHeight: "none", margin: "0", borderRadius: "0", boxShadow: "none", transform: "none", position: "relative", flex: "none" });
+
+      // Pre-crop every image at its actual frame aspect ratio, so even the fallback
+      // renderer cannot stretch portraits or landscape photos.
+      const clonedImages = Array.from(clone.querySelectorAll("img"));
+      images.forEach((image, index) => {
+        const target = clonedImages[index];
+        const w = image.clientWidth;
+        const h = image.clientHeight;
+        if (!w || !h) throw new Error("Invalid photo frame size.");
+        const crop = document.createElement("canvas");
+        const resolution = 1080 / width;
+        crop.width = Math.max(1, Math.round(w * resolution));
+        crop.height = Math.max(1, Math.round(h * resolution));
+        const ctx = crop.getContext("2d");
+        if (!ctx) throw new Error("Canvas unavailable.");
+        const ratio = Math.max(crop.width / image.naturalWidth, crop.height / image.naturalHeight);
+        const sw = crop.width / ratio;
+        const sh = crop.height / ratio;
+        ctx.drawImage(image, (image.naturalWidth - sw) / 2, (image.naturalHeight - sh) / 2, sw, sh, 0, 0, crop.width, crop.height);
+        target.src = crop.toDataURL("image/png");
+        target.removeAttribute("crossorigin");
+        target.style.objectFit = "fill";
+      });
       const output = document.createElement("canvas");
       output.width = 1080;
       output.height = 1920;
       const context = output.getContext("2d");
       if (!context) throw new Error("Image export is not supported in this browser.");
 
-      context.drawImage(rendered, 0, 0, output.width, output.height);
+      // Render the fixed-ratio clone using html2canvas, with explicit pre-cropped
+      // image pixels and computed dimensions rather than unsupported CSS units.
+      const host = document.createElement("div");
+      Object.assign(host.style, {position:"fixed",left:"-10000px",top:"0",width:width+"px",height:height+"px",pointerEvents:"none"});
+      const style = document.createElement("style");
+      style.textContent = pseudoRules.join("\n");
+      host.append(style, clone);
+      document.body.appendChild(host);
+      try {
+        await Promise.all(clonedImages.map(image => image.decode()));
+        const rendered = await html2canvas(clone, {
+          backgroundColor: "#f4f0e8", scale: 1080 / width,
+          width, height, useCORS: true, allowTaint: false, logging: false,
+        });
+        // Uniform scaling only; at most a subpixel difference from canvas rounding.
+        const scale = 1080 / rendered.width;
+        context.drawImage(rendered, 0, 0, rendered.width * scale, rendered.height * scale);
+      } finally {
+        host.remove();
+      }
       const blob = await new Promise<Blob | null>((resolve) => output.toBlob(resolve, "image/png"));
       if (!blob) throw new Error("The story image could not be created.");
 
