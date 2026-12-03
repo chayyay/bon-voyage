@@ -39,11 +39,13 @@ export type Trip = {
 
 export type Collection = { id: string; name: string; color: string; memories: number };
 export type Place = { id: string; name: string; country: string; note: string };
+export type WishlistItem = { id: string; country: string; code: string; addedAt: string };
 export type ProfileData = { name: string; username: string; home: string; bio: string };
 export type AppData = {
   trips: Trip[];
   collections: Collection[];
   places: Place[];
+  wishlist: WishlistItem[];
   profile: ProfileData;
 };
 
@@ -67,6 +69,7 @@ export const initialData: AppData = {
     { id: "shibuya", name: "Shibuya Crossing", country: "Japan", note: "Neon, rain and late-night ramen." },
     { id: "montmartre", name: "Montmartre", country: "France", note: "Our favorite morning walk." },
   ],
+  wishlist: [],
   trips: [
     {
       id: "tokyo", name: "Tokyo Adventure", destination: "Tokyo", country: "Japan",
@@ -88,12 +91,6 @@ export const initialData: AppData = {
       startDate: "2024-05-04", endDate: "2024-05-10", status: "Past", private: false,
       companions: "Theo", quadrant: 2,
       memories: [memory("paris-1", "Coffee before the city woke", "Warm croissants and empty streets.", "2024-05-05", "Montmartre", ["cafe"])],
-    },
-    {
-      id: "santorini", name: "Aegean Summer", destination: "Santorini", country: "Greece",
-      startDate: "2023-08-02", endDate: "2023-08-09", status: "Past", private: false,
-      companions: "Maya, Lena", quadrant: 3,
-      memories: [memory("greece-1", "Blue skies in Santorini", "We stayed until the sun slipped into the Aegean.", "2023-08-04", "Oia", ["sunset"])],
     },
     {
       id: "bali", name: "Bali Slow Days", destination: "Bali", country: "Indonesia",
@@ -121,8 +118,11 @@ function restoreAppData(value: unknown): AppData {
   const tripsSource = Array.isArray(value.trips) ? value.trips : initialData.trips;
   const collectionsSource = Array.isArray(value.collections) ? value.collections : initialData.collections;
   const placesSource = Array.isArray(value.places) ? value.places : initialData.places;
+  const wishlistSource = Array.isArray(value.wishlist) ? value.wishlist : initialData.wishlist;
+  const now = new Date();
+  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
-  const trips: Trip[] = tripsSource.filter(isRecord).map((trip, index) => {
+  const trips: Trip[] = tripsSource.filter(isRecord).filter(trip => trip.id !== "santorini").map((trip, index) => {
     const memoriesSource = Array.isArray(trip.memories) ? trip.memories : [];
     const memories: Memory[] = memoriesSource.filter(isRecord).map((item, memoryIndex) => ({
       id: safeString(item.id, `restored-memory-${index}-${memoryIndex}`),
@@ -135,9 +135,15 @@ function restoreAppData(value: unknown): AppData {
       ...(item.mediaType === "image" || item.mediaType === "video" ? { mediaType: item.mediaType } : {}),
     }));
 
-    const status = trip.status === "Ongoing" || trip.status === "Upcoming" || trip.status === "Past"
+    const storedStatus = trip.status === "Ongoing" || trip.status === "Upcoming" || trip.status === "Past"
       ? trip.status
       : "Past";
+    const startDate = safeString(trip.startDate, "");
+    const endDate = safeString(trip.endDate, "");
+    const hasValidDates = /^\d{4}-\d{2}-\d{2}$/.test(startDate) && /^\d{4}-\d{2}-\d{2}$/.test(endDate);
+    const status: Trip["status"] = hasValidDates
+      ? endDate < today ? "Past" : startDate > today ? "Upcoming" : "Ongoing"
+      : storedStatus;
 
     return {
       ...(trip as unknown as Trip),
@@ -145,8 +151,8 @@ function restoreAppData(value: unknown): AppData {
       name: safeString(trip.name, "Untitled trip"),
       destination: safeString(trip.destination, ""),
       country: safeString(trip.country, ""),
-      startDate: safeString(trip.startDate, ""),
-      endDate: safeString(trip.endDate, ""),
+      startDate,
+      endDate,
       status,
       private: typeof trip.private === "boolean" ? trip.private : false,
       companions: safeString(trip.companions, ""),
@@ -169,6 +175,13 @@ function restoreAppData(value: unknown): AppData {
     note: safeString(item.note, ""),
   }));
 
+  const wishlist: WishlistItem[] = wishlistSource.filter(isRecord).map((item, index) => ({
+    id: safeString(item.id, `restored-wishlist-${index}`),
+    country: safeString(item.country, ""),
+    code: safeString(item.code, ""),
+    addedAt: safeString(item.addedAt, ""),
+  })).filter(item => item.country.trim().length > 0);
+
   return {
     profile: {
       name: safeString(savedProfile.name, initialData.profile.name),
@@ -179,6 +192,7 @@ function restoreAppData(value: unknown): AppData {
     trips,
     collections,
     places,
+    wishlist,
   };
 }
 
@@ -186,9 +200,9 @@ export function useAppData() {
   const [data, setData] = useState<AppData>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? restoreAppData(JSON.parse(saved)) : initialData;
+      return saved ? restoreAppData(JSON.parse(saved)) : restoreAppData(initialData);
     } catch {
-      return initialData;
+      return restoreAppData(initialData);
     }
   });
 
