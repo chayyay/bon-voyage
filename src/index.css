@@ -1376,3 +1376,9 @@ h2 { font-size: 23px; }
 /* Profile details scroll in the visible viewport above the persistent navigation. */
 .profile-detail-screen { top: 0; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); height: auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; touch-action: pan-y; padding-bottom: 32px; }
 @media (max-width: 699px) { .profile-detail-screen { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); padding-bottom: 36px; } }
+
+/* Vertically center native WebKit date text after selecting a date. */
+.form-sheet .date-row input[type="date"] { display: flex; align-items: center; height: 48px; min-height: 48px; line-height: normal; padding: 0 10px; font-weight: 500; }
+.form-sheet .date-row input[type="date"]::-webkit-date-and-time-value { margin: 0; padding: 0; min-height: 0; height: auto; line-height: normal; text-align: left; }
+.form-sheet .date-row input[type="date"]::-webkit-datetime-edit { display: inline-flex; align-items: center; padding: 0; line-height: normal; }
+.form-sheet .date-row input[type="date"]::-webkit-datetime-edit-fields-wrapper { padding: 0; }
