@@ -143,15 +143,72 @@ type CountryFeature = {
   geometry: { type: "Polygon" | "MultiPolygon"; coordinates: number[][][] | number[][][][] };
 };
 
-const countryMemories: Record<string, { code: string; trips: number; memories: number; places: number; photo: number; lat: number; lng: number }> = {
-  Japan: { code: "JP", trips: 3, memories: 84, places: 4, photo: 0, lat: 36.2, lng: 138.2 },
-  France: { code: "FR", trips: 2, memories: 46, places: 3, photo: 2, lat: 46.2, lng: 2.2 },
-  Italy: { code: "IT", trips: 2, memories: 58, places: 5, photo: 1, lat: 42.8, lng: 12.5 },
-  Indonesia: { code: "ID", trips: 1, memories: 32, places: 4, photo: 3, lat: -2.5, lng: 118 },
-  Greece: { code: "GR", trips: 1, memories: 57, places: 3, photo: 3, lat: 39.1, lng: 21.8 },
+type CountryMemory = {
+  code: string;
+  trips: number;
+  memories: number;
+  places: number;
+  photo: number;
+  lat: number;
+  lng: number;
 };
 
-const flagEmoji = (code: string) => code.length === 2
+const countryMetadata: Record<string, { code: string; photo: number; lat: number; lng: number }> = {
+  Japan: { code: "JP", photo: 0, lat: 36.2, lng: 138.2 },
+  France: { code: "FR", photo: 2, lat: 46.2, lng: 2.2 },
+  Italy: { code: "IT", photo: 1, lat: 42.8, lng: 12.5 },
+  Indonesia: { code: "ID", photo: 3, lat: -2.5, lng: 118 },
+  Greece: { code: "GR", photo: 3, lat: 39.1, lng: 21.8 },
+};
+
+function normalizeCountry(value: string) {
+  const key = value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+  const aliases: Record<string, string> = {
+    us: "unitedstatesofamerica",
+    usa: "unitedstatesofamerica",
+    uk: "unitedkingdom",
+    korea: "southkorea",
+    republicofkorea: "southkorea",
+  };
+  return aliases[key] || key;
+}
+
+function featureCenter(feature?: CountryFeature) {
+  if (!feature) return { lat: 0, lng: 0 };
+  const polygons = feature.geometry.type === "Polygon"
+    ? [feature.geometry.coordinates as number[][][]]
+    : feature.geometry.coordinates as number[][][][];
+  const outerRings = polygons.map(polygon => polygon[0] || []).filter(ring => ring.length);
+  const ring = outerRings.sort((a, b) => b.length - a.length)[0] || [];
+  if (!ring.length) return { lat: 0, lng: 0 };
+  const longitudes = ring.map(point => point[0]);
+  const latitudes = ring.map(point => point[1]);
+  return {
+    lat: (Math.min(...latitudes) + Math.max(...latitudes)) / 2,
+    lng: (Math.min(...longitudes) + Math.max(...longitudes)) / 2,
+  };
+}
+
+function countryMemoryFor(name: string, appData: AppData, feature?: CountryFeature): CountryMemory | undefined {
+  const key = normalizeCountry(name);
+  const trips = appData.trips.filter(trip => trip.status !== "Upcoming" && normalizeCountry(trip.country) === key);
+  const places = appData.places.filter(place => normalizeCountry(place.country) === key);
+  if (!trips.length && !places.length) return undefined;
+  const metadata = countryMetadata[name];
+  const center = metadata || featureCenter(feature);
+  const code = metadata?.code || String(feature?.properties.ISO_A2_EH || feature?.properties.ISO_A2 || "");
+  return {
+    code,
+    trips: trips.length,
+    memories: trips.reduce((total, trip) => total + trip.memories.length, 0),
+    places: places.length,
+    photo: trips[0]?.quadrant ?? metadata?.photo ?? 0,
+    lat: center.lat,
+    lng: center.lng,
+  };
+}
+
+const flagEmoji = (code: string) => /^[a-z]{2}$/i.test(code)
   ? String.fromCodePoint(...code.toUpperCase().split("").map(char => 127397 + char.charCodeAt(0)))
   : "✦";
 
@@ -187,10 +244,10 @@ function CountryOutline({ feature }: { feature?: CountryFeature }) {
   </svg>;
 }
 
-function DestinationDiorama({ feature, onBack, openScrapbook }: { feature: CountryFeature; onBack: () => void; openScrapbook: () => void }) {
+function DestinationDiorama({ feature, memory, onBack, openScrapbook }: { feature: CountryFeature; memory?: CountryMemory; onBack: () => void; openScrapbook: () => void }) {
   const [location, setLocation] = useState<number | null>(null);
   const name = featureName(feature);
-  const data = countryMemories[name];
+  const data = memory;
   const code = data?.code || String(feature.properties.ISO_A2_EH || feature.properties.ISO_A2 || "");
   const scene = name === "Japan"
     ? [["mountain", "富士山", "FUJI"], ["pagoda", "五重塔", "KYOTO"], ["city", "東京", "TOKYO"]]
@@ -219,105 +276,231 @@ function DestinationDiorama({ feature, onBack, openScrapbook }: { feature: Count
   </div>;
 }
 
-function Explore({ openScrapbook }: { openScrapbook: () => void }) {
+function Explore({ data, openScrapbook }: { data: AppData; openScrapbook: () => void }) {
   const globeElement = useRef<HTMLDivElement>(null);
   const globeInstance = useRef<GlobeInstance | null>(null);
+  const dataRef = useRef(data);
+  dataRef.current = data;
+
   const [features, setFeatures] = useState<CountryFeature[]>([]);
   const [selected, setSelected] = useState<CountryFeature | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [isRotating, setIsRotating] = useState(true);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let disposed = false;
-    fetch("/data/countries.geojson").then(response => response.json()).then((geo: { features: CountryFeature[] }) => {
-      if (disposed || !globeElement.current) return;
-      setFeatures(geo.features);
-      const element = globeElement.current;
-      const globe = new Globe(element, { animateIn: true });
-      globeInstance.current = globe;
-      globe
-        .width(element.clientWidth)
-        .height(355)
-        .backgroundColor("rgba(0,0,0,0)")
-        .showAtmosphere(true)
-        .atmosphereColor("#B9D3E5")
-        .atmosphereAltitude(0.18)
-        .polygonsData(geo.features)
-        .polygonAltitude((item) => countryMemories[featureName(item as CountryFeature)] ? 0.018 : 0.008)
-        .polygonCapColor((item) => countryMemories[featureName(item as CountryFeature)] ? "#829FB9" : "#B8C5AE")
-        .polygonSideColor(() => "#73899a")
-        .polygonStrokeColor(() => "#FAF7F0")
-        .polygonLabel((item) => {
-          const name = featureName(item as CountryFeature);
-          const memory = countryMemories[name];
-          return `<div class="globe-tooltip"><b>${name}</b><span>${memory ? `${memory.trips} trips · ${memory.memories} memories` : "Not visited yet"}</span></div>`;
-        })
-        .onPolygonClick((item) => {
-          const country = item as CountryFeature;
-          const memory = countryMemories[featureName(country)];
-          if (memory) globe.pointOfView({ lat: memory.lat, lng: memory.lng, altitude: 1.25 }, 850);
-          window.setTimeout(() => setSelected(country), 600);
-        })
-        .pointsData(Object.entries(countryMemories).map(([name, item]) => ({ name, ...item })))
-        .pointLat("lat").pointLng("lng").pointAltitude(0.04).pointRadius(0.35)
-        .pointColor(() => "#E9DDBB")
-        .pointLabel((item) => `<div class="globe-tooltip"><b>${String((item as { name: string }).name)}</b><span>Travel memory</span></div>`)
-        .arcsData([
-          { startLat: 51.5, startLng: -0.1, endLat: 35.7, endLng: 139.7 },
-          { startLat: 35.7, startLng: 139.7, endLat: -6.2, endLng: 106.8 },
-          { startLat: 51.5, startLng: -0.1, endLat: 48.9, endLng: 2.35 },
-        ])
-        .arcColor(() => "#E9DDBB").arcAltitude(0.18).arcStroke(0.5)
-        .arcDashLength(0.35).arcDashGap(0.12).arcDashAnimateTime(2800)
-        .pointOfView({ lat: 28, lng: 35, altitude: 2.1 }, 0);
-      const material = globe.globeMaterial();
-      material.color.set("#B9D3E5");
-      material.opacity = 0.98;
-      material.transparent = true;
-      const controls = globe.controls();
-      controls.autoRotate = true;
-      controls.autoRotateSpeed = 0.35;
-      controls.enableDamping = true;
-      controls.minDistance = 120;
-      controls.maxDistance = 400;
-      controls.addEventListener("start", () => { controls.autoRotate = false; });
-      setLoading(false);
-      const observer = new ResizeObserver(() => globe.width(element.clientWidth));
-      observer.observe(element);
-      (element as HTMLDivElement & { __observer?: ResizeObserver }).__observer = observer;
-    });
+    let observer: ResizeObserver | null = null;
+    setLoading(true);
+    setLoadError("");
+
+    fetch(import.meta.env.BASE_URL + "data/countries.geojson")
+      .then(response => {
+        if (!response.ok) throw new Error("The country map could not be loaded.");
+        return response.json();
+      })
+      .then((geo: { features: CountryFeature[] }) => {
+        if (disposed || !globeElement.current) return;
+        setFeatures(geo.features);
+
+        const element = globeElement.current;
+        const globe = new Globe(element, { animateIn: true });
+        globeInstance.current = globe;
+        const controls = globe.controls();
+
+        globe
+          .width(Math.max(1, element.clientWidth))
+          .height(Math.max(1, element.clientHeight))
+          .backgroundColor("rgba(0,0,0,0)")
+          .showAtmosphere(true)
+          .atmosphereColor("#D6B6B2")
+          .atmosphereAltitude(0.16)
+          .polygonsData(geo.features)
+          .polygonAltitude(item => countryMemoryFor(featureName(item as CountryFeature), dataRef.current, item as CountryFeature) ? 0.024 : 0.008)
+          .polygonCapColor(item => countryMemoryFor(featureName(item as CountryFeature), dataRef.current, item as CountryFeature) ? "#E99A91" : "#B8C7B0")
+          .polygonSideColor(item => countryMemoryFor(featureName(item as CountryFeature), dataRef.current, item as CountryFeature) ? "#B97873" : "#82977D")
+          .polygonStrokeColor(() => "#FAF7F0")
+          .polygonLabel(item => {
+            const country = item as CountryFeature;
+            const name = featureName(country);
+            const memory = countryMemoryFor(name, dataRef.current, country);
+            return "<div class='globe-tooltip'><b>" + name + "</b><span>" +
+              (memory ? memory.trips + " trips · " + memory.memories + " memories" : "Yet to explore") +
+              "</span></div>";
+          })
+          .onPolygonClick(item => {
+            const country = item as CountryFeature;
+            const name = featureName(country);
+            const center = countryMemoryFor(name, dataRef.current, country) || featureCenter(country);
+            controls.autoRotate = false;
+            setIsRotating(false);
+            globe.pointOfView({ lat: center.lat, lng: center.lng, altitude: 1.35 }, 450);
+            window.setTimeout(() => {
+              if (!disposed) setSelected(country);
+            }, 500);
+          })
+          .pointsData(geo.features.flatMap(feature => {
+            const name = featureName(feature);
+            const memory = countryMemoryFor(name, dataRef.current, feature);
+            return memory ? [{ name, lat: memory.lat, lng: memory.lng, trips: memory.trips, memories: memory.memories }] : [];
+          }))
+          .pointLat("lat")
+          .pointLng("lng")
+          .pointAltitude(0.035)
+          .pointRadius(0.24)
+          .pointColor(() => "#F4D47F")
+          .pointLabel(item => {
+            const point = item as { name: string; trips: number; memories: number };
+            return "<div class='globe-tooltip'><b>" + point.name + "</b><span>" +
+              point.trips + " trips · " + point.memories + " memories</span></div>";
+          })
+          .pointOfView({ lat: 24, lng: 24, altitude: 2.1 }, 0);
+
+        const material = globe.globeMaterial();
+        material.color.set("#B7D1DA");
+        material.opacity = 1;
+        material.transparent = false;
+
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.24;
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+        controls.enableRotate = true;
+        controls.enableZoom = true;
+        controls.enablePan = false;
+        controls.rotateSpeed = 0.58;
+        controls.zoomSpeed = 0.75;
+        controls.minDistance = 125;
+        controls.maxDistance = 390;
+        controls.addEventListener("start", () => {
+          controls.autoRotate = false;
+          setIsRotating(false);
+        });
+
+        observer = new ResizeObserver(() => {
+          if (!element.clientWidth || !element.clientHeight) return;
+          globe.width(element.clientWidth).height(element.clientHeight);
+        });
+        observer.observe(element);
+        setLoading(false);
+      })
+      .catch(error => {
+        if (disposed) return;
+        setLoading(false);
+        setLoadError(error instanceof Error ? error.message : "The map could not be loaded.");
+      });
+
     return () => {
       disposed = true;
-      const element = globeElement.current as (HTMLDivElement & { __observer?: ResizeObserver }) | null;
-      element?.__observer?.disconnect();
+      observer?.disconnect();
       globeInstance.current?._destructor();
       globeInstance.current = null;
     };
-  }, []);
+  }, [retry]);
+
+  useEffect(() => {
+    const globe = globeInstance.current;
+    if (!globe || !features.length) return;
+    globe
+      .polygonsData(features)
+      .polygonAltitude(item => countryMemoryFor(featureName(item as CountryFeature), data, item as CountryFeature) ? 0.024 : 0.008)
+      .polygonCapColor(item => countryMemoryFor(featureName(item as CountryFeature), data, item as CountryFeature) ? "#E99A91" : "#B8C7B0")
+      .polygonSideColor(item => countryMemoryFor(featureName(item as CountryFeature), data, item as CountryFeature) ? "#B97873" : "#82977D")
+      .pointsData(features.flatMap(feature => {
+        const name = featureName(feature);
+        const memory = countryMemoryFor(name, data, feature);
+        return memory ? [{ name, lat: memory.lat, lng: memory.lng, trips: memory.trips, memories: memory.memories }] : [];
+      }));
+  }, [data, features]);
+
+  const visitedFeatures = useMemo(
+    () => features.filter(feature => Boolean(countryMemoryFor(featureName(feature), data, feature))),
+    [features, data],
+  );
+
+  const resetGlobe = () => {
+    const globe = globeInstance.current;
+    if (!globe) return;
+    globe.controls().autoRotate = true;
+    setIsRotating(true);
+    globe.pointOfView({ lat: 24, lng: 24, altitude: 2.1 }, 650);
+  };
+
+  const toggleRotation = () => {
+    const controls = globeInstance.current?.controls();
+    if (!controls) return;
+    controls.autoRotate = !controls.autoRotate;
+    setIsRotating(controls.autoRotate);
+  };
+
+  const zoomGlobe = (factor: number) => {
+    const globe = globeInstance.current;
+    if (!globe) return;
+    const current = globe.pointOfView();
+    const altitude = Math.max(0.8, Math.min(3.4, current.altitude * factor));
+    globe.pointOfView({ lat: current.lat, lng: current.lng, altitude }, 300);
+  };
 
   const focusCountry = (name: string) => {
     const country = features.find(feature => featureName(feature) === name);
-    const memory = countryMemories[name];
-    if (!country || !memory || !globeInstance.current) return;
-    globeInstance.current.pointOfView({ lat: memory.lat, lng: memory.lng, altitude: 1.25 }, 700);
-    window.setTimeout(() => setSelected(country), 500);
+    if (!country || !globeInstance.current) return;
+    const center = countryMemoryFor(name, data, country) || featureCenter(country);
+    globeInstance.current.controls().autoRotate = false;
+    setIsRotating(false);
+    globeInstance.current.pointOfView({ lat: center.lat, lng: center.lng, altitude: 1.25 }, 550);
+    window.setTimeout(() => setSelected(country), 600);
   };
 
-  if (selected) return <div className="screen explore-screen"><DestinationDiorama feature={selected} onBack={() => setSelected(null)} openScrapbook={openScrapbook}/></div>;
+  const selectedMemory = selected ? countryMemoryFor(featureName(selected), data, selected) : undefined;
+
+  if (selected) {
+    return <div className="screen explore-screen">
+      <DestinationDiorama
+        feature={selected}
+        memory={selectedMemory}
+        onBack={() => setSelected(null)}
+        openScrapbook={openScrapbook}
+      />
+    </div>;
+  }
+
   return <div className="screen explore-screen">
-    <AppHeader title="Your world" eyebrow="EXPLORE YOUR STORY" action={<button className="round-button"><Icon name="search"/></button>}/>
+    <AppHeader
+      title="Your world"
+      eyebrow="EXPLORE YOUR STORY"
+      action={<button className="round-button" onClick={resetGlobe} aria-label="Reset globe view" title="Reset globe view"><Icon name="globe"/></button>}
+    />
     <p className="sub explore-sub">A living atlas of everywhere you’ve been.</p>
     <div className="real-globe-stage">
       <div className="globe-stars">✦　·　✧　　·　✦</div>
-      <div ref={globeElement} className="globe-canvas" aria-label="Interactive 3D globe with accurate country boundaries"/>
+      <div ref={globeElement} className="globe-canvas" aria-label="Interactive 3D globe with accurate country boundaries" />
       {loading && <div className="globe-loading"><Icon name="globe" size={30}/><span>Drawing the world…</span></div>}
+      {loadError && <div className="globe-error"><p>{loadError}</p><button onClick={() => setRetry(value => value + 1)}>Try again</button></div>}
+      <div className="globe-controls" aria-label="Globe controls">
+        <button onClick={() => zoomGlobe(0.8)} aria-label="Zoom in">+</button>
+        <button onClick={() => zoomGlobe(1.25)} aria-label="Zoom out">−</button>
+        <button onClick={toggleRotation} aria-label={isRotating ? "Pause rotation" : "Resume rotation"}>{isRotating ? "Ⅱ" : "▶"}</button>
+      </div>
       <div className="globe-legend"><span><i className="visited-dot"/> Visited</span><span><i/> Yet to explore</span></div>
       <p className="drag-note">Drag to rotate · Pinch to zoom · Tap a country</p>
     </div>
     <div className="atlas-shortcuts">
       <span>Zoom into a story</span>
-      <div>{["Japan", "Indonesia", "France"].map(name => <button key={name} onClick={() => focusCountry(name)}>{flagEmoji(countryMemories[name].code)} {name}</button>)}</div>
+      <div>
+        {visitedFeatures.slice(0, 6).map(feature => {
+          const name = featureName(feature);
+          const memory = countryMemoryFor(name, data, feature);
+          return <button key={name} onClick={() => focusCountry(name)}>{flagEmoji(memory?.code || "")} {name}</button>;
+        })}
+        {!visitedFeatures.length && <small>Add a past trip to light up your map.</small>}
+      </div>
     </div>
-    <div className="atlas-summary"><div><strong>8</strong><span>countries<br/>visited</span></div><div><strong>3</strong><span>continents</span></div><div><strong>12</strong><span>travel routes</span></div></div>
+    <div className="atlas-summary">
+      <div><strong>{visitedFeatures.length}</strong><span>countries<br/>visited</span></div>
+      <div><strong>{Math.max(0, features.length - visitedFeatures.length)}</strong><span>yet to<br/>explore</span></div>
+      <div><strong>{data.trips.length}</strong><span>travel<br/>stories</span></div>
+    </div>
   </div>;
 }
 
@@ -646,7 +829,7 @@ export default function App() {
         <div className="content">
           {tab === "home" && <Home data={data} open={open} setTab={setTab} openJournal={openJournal} openScrapbook={() => { setActiveTripId("tokyo"); setScrapbook(true); }}/>}
           {tab === "trips" && <Trips trips={data.trips} open={open} openJournal={openJournal}/>}
-          {tab === "explore" && <Explore openScrapbook={() => { setActiveTripId("tokyo"); setScrapbook(true); }}/>}
+          {tab === "explore" && <Explore data={data} openScrapbook={() => { setActiveTripId("tokyo"); setScrapbook(true); }}/>}
           {tab === "passport" && <Passport trips={data.trips}/>}
           {tab === "profile" && <Profile data={data} open={open} renameCollection={(id, name) => setData(current => ({ ...current, collections: current.collections.map(collection => collection.id === id ? { ...collection, name } : collection) }))}/>}
         </div>
