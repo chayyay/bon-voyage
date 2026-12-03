@@ -82,11 +82,6 @@ export const initialData: AppData = {
       ],
     },
     {
-      id: "como", name: "Lake Como", destination: "Como", country: "Italy",
-      startDate: "2025-06-08", endDate: "2025-06-14", status: "Upcoming", private: false,
-      companions: "Maya", quadrant: 1, memories: [],
-    },
-    {
       id: "paris", name: "Paris in Spring", destination: "Paris", country: "France",
       startDate: "2024-05-04", endDate: "2024-05-10", status: "Past", private: false,
       companions: "Theo", quadrant: 2,
@@ -122,7 +117,7 @@ function restoreAppData(value: unknown): AppData {
   const now = new Date();
   const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
-  const trips: Trip[] = tripsSource.filter(isRecord).filter(trip => trip.id !== "santorini").map((trip, index) => {
+  const trips: Trip[] = tripsSource.filter(isRecord).filter(trip => trip.id !== "santorini" && trip.id !== "como").map((trip, index) => {
     const memoriesSource = Array.isArray(trip.memories) ? trip.memories : [];
     const memories: Memory[] = memoriesSource.filter(isRecord).map((item, memoryIndex) => ({
       id: safeString(item.id, `restored-memory-${index}-${memoryIndex}`),
