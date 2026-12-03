@@ -17,7 +17,8 @@ export type ScrapbookData = {
   title: string;
   story: string;
   background: string;
-  items: { id: string; type: "photo" | "text" | "sticker" | "tape"; value: string; x: number; y: number; rotate: number }[];
+  items: { id: string; type: "photo" | "text" | "sticker" | "tape"; value: string; x: number; y: number; rotate: number; style?: "country" | "title" | "normal" }[];
+  format?: "story" | "page";
 };
 
 export type Trip = {
