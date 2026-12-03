@@ -54,6 +54,22 @@ const memory = (id: string, caption: string, note: string, date: string, locatio
   ...(media ? { media, mediaType: "image" as const } : {}),
 });
 
+// Destination-specific starter photography. The Unsplash photo IDs were checked against their photo pages.
+export const demoMemoryPhotos = {
+  shibuya: "https://images.unsplash.com/photo-1741920852881-5284c70305bd?auto=format&fit=crop&w=1600&q=80",
+  harajuku: "https://images.unsplash.com/photo-1758470476173-d7cfbe86dd09?auto=format&fit=crop&w=1200&q=80",
+  shibuyaCrossing: "https://images.unsplash.com/photo-1769512896311-e77909886c71?auto=format&fit=crop&w=1200&q=80",
+  montmartre: "https://images.unsplash.com/photo-1763932430062-db9b688b8881?auto=format&fit=crop&w=1200&q=80",
+  ubud: "https://images.unsplash.com/photo-1557093793-d149a38a1be8?auto=format&fit=crop&w=1200&q=80",
+  mountBromo: "https://images.unsplash.com/photo-1666887799869-4fbeda25d17f?auto=format&fit=crop&w=1600&q=80",
+} as const;
+
+export const countryCoverPhotos: Record<string, string> = {
+  japan: demoMemoryPhotos.shibuya,
+  france: demoMemoryPhotos.montmartre,
+  indonesia: demoMemoryPhotos.ubud,
+};
+
 export const initialData: AppData = {
   profile: {
     name: "Alex Morgan",
@@ -73,24 +89,24 @@ export const initialData: AppData = {
     {
       id: "tokyo", name: "Tokyo Adventure", destination: "Tokyo", country: "Japan",
       startDate: "2025-04-12", endDate: "2025-04-18", status: "Ongoing", private: true,
-      companions: "Maya, Theo", quadrant: 0,
+      companions: "Maya, Theo", quadrant: 0, cover: demoMemoryPhotos.shibuya,
       memories: [
-        memory("tokyo-1", "Lost in the neon glow", "The city felt electric and alive beneath the Shibuya lights.", "2025-04-12", "Shibuya", ["night", "city"], "/memories/shibuya.webp"),
-        memory("tokyo-2", "A slower kind of morning", "A lovely street-side moment in Harajuku.", "2025-04-13", "Harajuku", ["coffee", "street"], "/memories/harajuku.webp"),
-        memory("tokyo-3", "Shibuya Crossing", "The famous crossing, glowing with the energy of Tokyo.", "2025-04-14", "Shibuya Crossing", ["city", "crossing"], "/memories/shibuya-crossing.webp"),
+        memory("tokyo-1", "Lost in the neon glow", "The city felt electric and alive beneath the Shibuya lights.", "2025-04-12", "Shibuya", ["night", "city"], demoMemoryPhotos.shibuya),
+        memory("tokyo-2", "A slower kind of morning", "A lovely street-side moment in Harajuku.", "2025-04-13", "Harajuku", ["coffee", "street"], demoMemoryPhotos.harajuku),
+        memory("tokyo-3", "Shibuya Crossing", "The famous crossing, glowing with the energy of Tokyo.", "2025-04-14", "Shibuya Crossing", ["city", "crossing"], demoMemoryPhotos.shibuyaCrossing),
       ],
     },
     {
       id: "paris", name: "Paris in Spring", destination: "Paris", country: "France",
       startDate: "2024-05-04", endDate: "2024-05-10", status: "Past", private: false,
-      companions: "Theo", quadrant: 2,
-      memories: [memory("paris-1", "Coffee before the city woke", "Warm croissants and empty streets.", "2024-05-05", "Montmartre", ["cafe"])],
+      companions: "Theo", quadrant: 2, cover: demoMemoryPhotos.montmartre,
+      memories: [memory("paris-1", "Coffee before the city woke", "Warm croissants and empty streets.", "2024-05-05", "Montmartre", ["cafe"], demoMemoryPhotos.montmartre)],
     },
     {
       id: "bali", name: "Bali Slow Days", destination: "Bali", country: "Indonesia",
       startDate: "2022-01-18", endDate: "2022-01-28", status: "Past", private: false,
-      companions: "", quadrant: 3,
-      memories: [memory("bali-1", "Temple mornings", "Frangipani, incense and the first light.", "2022-01-23", "Ubud", ["temple"])],
+      companions: "", quadrant: 3, cover: demoMemoryPhotos.ubud,
+      memories: [memory("bali-1", "Temple mornings", "Frangipani, incense and the first light.", "2022-01-23", "Ubud", ["temple"], demoMemoryPhotos.ubud)],
     },
   ],
 };
@@ -121,7 +137,8 @@ function restoreAppData(value: unknown): AppData {
     const memories: Memory[] = memoriesSource.filter(isRecord).map((item, memoryIndex) => {
       const id = safeString(item.id, `restored-memory-${index}-${memoryIndex}`);
       const demoMemory = initialData.trips.flatMap(seedTrip => seedTrip.memories).find(seed => seed.id === id);
-      const needsDemoPhoto = typeof item.media !== "string" && Boolean(demoMemory?.media);
+      const legacyMissingPhoto = typeof item.media === "string" && item.media.startsWith("/memories/");
+      const needsDemoPhoto = (typeof item.media !== "string" || legacyMissingPhoto) && Boolean(demoMemory?.media);
       return {
         id,
         caption: needsDemoPhoto ? demoMemory!.caption : safeString(item.caption, ""),

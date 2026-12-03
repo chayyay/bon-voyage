@@ -43,8 +43,14 @@ h2 { font-size: 21px; letter-spacing: -.4px; }
 .round-button, .avatar { border: 0; width: 44px; height: 44px; border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 5px 18px #7c68551a; }
 .avatar { background: var(--coral); color: white; font-weight: 700; }
 .home-top { margin: 9px 0 22px; }
-.photo { background-image: url("/assets/bon-voyage-travel-grid.png"); background-size: 200% 200%; background-repeat: no-repeat; }
-.q0 { background-position: 0 0; }.q1 { background-position: 100% 0; }.q2 { background-position: 0 100%; }.q3 { background-position: 100% 100%; }
+.photo { position: relative; overflow: hidden; background: linear-gradient(145deg, #e6ece6, #c7d8d2 58%, #a9c0bf); }
+.q0 { background: linear-gradient(145deg, #d9e9ee, #9ebdc7 60%, #6d8795); }
+.q1 { background: linear-gradient(145deg, #f3e4d9, #d9bdb0 60%, #b98f86); }
+.q2 { background: linear-gradient(145deg, #e7e4d9, #c6c7b5 60%, #8f9b89); }
+.q3 { background: linear-gradient(145deg, #dce8d5, #9fb99c 60%, #6e9076); }
+.photo > img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.photo-fallback-mark { position: absolute; inset: 0; display: grid; place-items: center; padding: 6px; color: #42586d; font: 700 9px/1.1 "DM Sans", sans-serif; letter-spacing: .6px; text-align: center; text-transform: uppercase; overflow-wrap: anywhere; }
+.photo-no-image .photo-fallback-mark { background: linear-gradient(135deg, #ffffff32, #42586d10); }
 
 .hero-card { position: relative; border: 0; width: 100%; height: 290px; border-radius: 26px; overflow: hidden; padding: 0; text-align: left; box-shadow: 0 16px 40px #5d40352b; }
 .hero-photo { position: absolute; inset: 0; }
@@ -1253,4 +1259,90 @@ h2 { font-size: 23px; }
   .book-page-copy h2 { font-size: 18px; }
   .book-page-photo { flex-basis: 34%; min-height: 82px; margin: 8px 0; }
   .book-page-note { font-size: 10px; }
+}
+
+
+/* Memory-linked place photography: each row shows the image belonging to that saved location. */
+.explored-country-card ul { grid-template-columns: 1fr; gap: 10px; }
+.explored-country-card li {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+  padding-top: 8px; border-top: 1px solid #eee8e0;
+}
+.explored-country-card li:first-child { border-top: 0; padding-top: 2px; }
+.explored-place-photo { width: 48px; height: 44px; flex: 0 0 48px; border-radius: 10px; }
+.explored-place-copy { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.explored-place-copy > span { font-size: 11px; font-weight: 600; color: #5e5852; }
+.explored-place-copy small { overflow: hidden; color: #8a7e76; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.explored-country-card li > svg { color: #9b8d80; flex: 0 0 auto; }
+
+/* A fixed-height reader layout guarantees the two-page book remains visible in the viewport. */
+.scrapbook {
+  display: grid !important;
+  grid-template-rows: 73px 42px minmax(0, 1fr) 54px auto;
+  height: 100%; min-height: 0; overflow: hidden;
+}
+.scrap-top { min-height: 0; height: 73px; }
+.scrap-view-switch { min-height: 42px; }
+.scrapbook-book-shell { width: 100%; height: 100%; min-height: 0; padding: 8px 9px; align-items: center; }
+.scrapbook-book { width: min(100%, 760px); height: auto; max-height: 100%; aspect-ratio: 1.28 / 1; }
+.book-page { min-height: 0; }
+.book-page-copy h2 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.book-page-photo { flex: 0 0 40%; min-height: 0; overflow: hidden; }
+.book-page-photo > .photo { width: 100%; height: 100%; }
+.book-template-label {
+  align-self: flex-start; margin: 8px 0 -4px; padding: 4px 7px;
+  border-radius: 999px; background: #e9c2cb; color: #684d57;
+  font-size: 6px; font-weight: 800; letter-spacing: 1px;
+}
+.book-template-label b { margin-left: 4px; }
+.scrapbook-template-photo-dump-aesthetic-grid .book-page {
+  background-color: #e7f0e5;
+  background-image: radial-gradient(#9fb89b45 .8px, transparent .8px);
+  background-size: 8px 8px;
+}
+.scrapbook-template-photo-dump-aesthetic-grid .book-page-photo {
+  border: 8px solid #fffdf8; box-shadow: 0 7px 16px #526b4d25;
+}
+.scrapbook-template-photo-dump-aesthetic-grid .book-template-label { background: #e9b8c9; }
+.scrapbook-template-photo-dump-torn-paper .book-page {
+  background-color: #faf5ec;
+  background-image: linear-gradient(135deg, #fff 0 8%, transparent 8% 100%), radial-gradient(#b9a99455 .8px, transparent .8px);
+  border: 1px dashed #bda994;
+}
+.scrapbook-template-photo-dump-torn-paper .book-page-photo {
+  border: 7px solid #fff; outline: 1px solid #d9cbbd; transform: rotate(-1deg);
+}
+.scrapbook-template-photo-dump-torn-paper .book-template-label { background: #d9e8f1; }
+.scrapbook-template-rustic-picnic-collage .book-page {
+  background-color: #fff7e7;
+  background-image: radial-gradient(#8d6e5430 1px, transparent 1px);
+  background-size: 11px 11px;
+}
+.scrapbook-template-rustic-picnic-collage .book-page-photo {
+  border: 8px solid #fff; box-shadow: 0 6px 12px #725b3a20;
+}
+.scrapbook-template-rustic-picnic-collage .book-template-label {
+  background: repeating-linear-gradient(45deg, #f4d9cf, #f4d9cf 5px, #fff7ee 5px, #fff7ee 10px);
+}
+.diy-template-photo-dump-aesthetic-grid .diy-item-photo {
+  width: 39%; height: 22%; border: 5px solid #fffdf8; box-shadow: 0 7px 15px #526b4d30;
+}
+.diy-template-photo-dump-aesthetic-grid .diy-item-index-2 { width: 43%; height: 38%; }
+.diy-template-photo-dump-torn-paper .diy-item-photo {
+  width: 41%; height: 24%; border: 5px solid #fff; box-shadow: 0 6px 12px #47372c2b;
+  clip-path: polygon(0 2%, 7% 0, 14% 2%, 22% 0, 30% 2%, 38% 0, 47% 2%, 55% 0, 64% 2%, 72% 0, 81% 2%, 90% 0, 100% 2%, 98% 100%, 0 98%);
+}
+.diy-template-rustic-picnic-collage .diy-item-photo {
+  width: 37%; height: 25%; border: 7px solid #fff; box-shadow: 0 7px 15px #725b3a2a;
+}
+.diy-template-rustic-picnic-collage .diy-item-index-2 { width: 48%; height: 38%; }
+.diy-template-picker button { transition: transform .18s ease, border-color .18s ease; }
+.diy-template-picker button.selected { transform: translateY(-2px); }
+@media (max-width: 420px) {
+  .book-page { padding: 9px; }
+  .book-page-copy { margin-top: 8px; }
+  .book-page-copy h2 { font-size: 17px; }
+  .book-page-photo { flex-basis: 36%; margin: 8px 0; }
+  .book-page-note { font-size: 10px; line-height: 1.35; }
+  .book-page-meta, .book-page-footer { font-size: 6px; }
 }

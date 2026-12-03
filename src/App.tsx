@@ -3,6 +3,7 @@ import Globe, { type GlobeInstance } from "globe.gl";
 import html2canvas from "html2canvas";
 import DestinationScene3D, { getDestinationScene } from "./DestinationScene3D";
 import {
+  countryCoverPhotos,
   fileToDataUrl,
   makeId,
   type AppData,
@@ -47,9 +48,22 @@ const Icon = ({ name, size = 20 }: { name: string; size?: number }) => {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{paths[name]}</svg>;
 };
 
-const Photo = ({ quadrant = 0, className = "", src }: { quadrant?: number; className?: string; src?: string }) => (
-  <div className={`photo q${quadrant} ${className}`} style={src ? { backgroundImage: `url(${src})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined} />
-);
+const Photo = ({ quadrant = 0, className = "", src, alt = "Travel memory", fallbackLabel = "✦" }: {
+  quadrant?: number;
+  className?: string;
+  src?: string;
+  alt?: string;
+  fallbackLabel?: string;
+}) => {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  const showImage = Boolean(src) && !failed;
+  return <div className={`photo q${quadrant} ${className}` + (showImage ? " photo-has-image" : " photo-no-image")}>
+    {showImage
+      ? <img src={src} alt={alt} crossOrigin="anonymous" onError={() => setFailed(true)}/>
+      : <span className="photo-fallback-mark">{fallbackLabel}</span>}
+  </div>;
+};
 
 const navItems: { id: Tab; label: string; icon: string }[] = [
   { id: "home", label: "Home", icon: "home" },
@@ -165,37 +179,75 @@ function normalizeCountry(value: string) {
   return aliases[key] || key;
 }
 
-type ExploredPlaceGroup = { country: string; places: string[]; photo: number; cover?: string };
+type ExploredPlace = { name: string; photo?: string; caption?: string; note?: string };
+type ExploredPlaceGroup = { country: string; places: ExploredPlace[]; photo: number; cover?: string };
 type CollectionMemoryEntry = { memory: Memory; tripName: string; country: string; quadrant: number };
 
+function hasUsablePhoto(value?: string) {
+  return Boolean(value && !value.startsWith("/memories/"));
+}
+
 function getExploredPlaceGroups(data: AppData): ExploredPlaceGroup[] {
-  const groups = new Map<string, { country: string; places: Map<string, string>; photo: number; cover?: string }>();
-  const addPlace = (country: string, name: string, photo = 0, cover?: string) => {
+  const groups = new Map<string, { country: string; places: Map<string, ExploredPlace>; photo: number; cover?: string }>();
+  const addPlace = (
+    country: string,
+    name: string,
+    quadrant = 0,
+    cover?: string,
+    details?: { photo?: string; caption?: string; note?: string },
+  ) => {
     if (!country.trim()) return;
     const key = normalizeCountry(country);
     let group = groups.get(key);
     if (!group) {
-      group = { country: country.trim(), places: new Map(), photo, cover };
+      group = { country: country.trim(), places: new Map(), photo: quadrant };
       groups.set(key, group);
     }
-    if (!group.cover && cover) group.cover = cover;
+    if (!group.cover && hasUsablePhoto(cover)) group.cover = cover;
     const label = name.trim();
     if (!label) return;
     const placeKey = label.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    if (placeKey && !group.places.has(placeKey)) group.places.set(placeKey, label);
+    if (!placeKey) return;
+    const current = group.places.get(placeKey);
+    const incoming: ExploredPlace = {
+      name: label,
+      ...(hasUsablePhoto(details?.photo) ? { photo: details!.photo } : {}),
+      ...(details?.caption ? { caption: details.caption } : {}),
+      ...(details?.note ? { note: details.note } : {}),
+    };
+    if (!current) group.places.set(placeKey, incoming);
+    else group.places.set(placeKey, {
+      ...current,
+      ...(!current.photo && incoming.photo ? { photo: incoming.photo } : {}),
+      ...(!current.caption && incoming.caption ? { caption: incoming.caption } : {}),
+      ...(!current.note && incoming.note ? { note: incoming.note } : {}),
+    });
   };
 
   data.trips.filter(trip => trip.status !== "Upcoming").forEach(trip => {
-    const firstPhoto = trip.memories.find(memory => memory.media && memory.mediaType !== "video")?.media;
-    const cover = trip.cover || firstPhoto;
-    const locations = trip.memories.map(memory => memory.location.trim()).filter(Boolean);
-    if (locations.length) locations.forEach(location => addPlace(trip.country, location, trip.quadrant, cover));
-    else if (trip.destination.trim()) addPlace(trip.country, trip.destination, trip.quadrant, cover);
+    const firstPhoto = trip.memories.find(memory => memory.mediaType === "image" && hasUsablePhoto(memory.media))?.media;
+    const cover = firstPhoto || (hasUsablePhoto(trip.cover) ? trip.cover : undefined);
+    if (trip.memories.length) {
+      trip.memories.forEach(memory => addPlace(
+        trip.country,
+        memory.location.trim() || trip.destination,
+        trip.quadrant,
+        cover,
+        { photo: memory.mediaType === "image" ? memory.media : undefined, caption: memory.caption, note: memory.note },
+      ));
+    } else if (trip.destination.trim()) {
+      addPlace(trip.country, trip.destination, trip.quadrant, cover);
+    }
   });
-  data.places.forEach(place => addPlace(place.country, place.name));
+  data.places.forEach(place => addPlace(place.country, place.name, 0, undefined, { note: place.note }));
 
   return Array.from(groups.values())
-    .map(group => ({ country: group.country, places: Array.from(group.places.values()), photo: group.photo, cover: group.cover }))
+    .map(group => ({
+      country: group.country,
+      places: Array.from(group.places.values()),
+      photo: group.photo,
+      cover: group.cover || countryCoverPhotos[normalizeCountry(group.country)],
+    }))
     .filter(group => group.places.length > 0);
 }
 
@@ -361,7 +413,7 @@ function Explore({ data, openScrapbook, onAddToWishlist, embedded = false }: { d
             const journalPlaces = getExploredPlaceGroups(dataRef.current)
               .find(group => normalizeCountry(group.country) === normalizeCountry(name))?.places || [];
             const placeRows = journalPlaces.slice(0, 3)
-              .map(place => "<li>" + escapeTooltipText(place) + "</li>").join("");
+              .map(place => "<li>" + escapeTooltipText(place.name) + "</li>").join("");
             return "<div class='globe-tooltip globe-journal-tooltip'>" +
               "<small>HIGHLIGHT JOURNAL</small><b>" + safeName + "</b>" +
               "<span>" + memory.trips + " trips · " + memory.memories + " memories · " + journalPlaces.length + " places</span>" +
@@ -864,8 +916,12 @@ function PlacesExplored({ groups, onBack }: { groups: ExploredPlaceGroup[]; onBa
       ? <div className="profile-detail-empty"><Icon name="pin" size={28}/><h2>No places yet</h2><p>Add a place or save a location to one of your trip memories and it will appear here.</p></div>
       : <div className="explored-country-list">
         {groups.map(group => <section className="explored-country-card" key={group.country}>
-          <div className="explored-country-heading"><Photo quadrant={group.photo} src={group.cover}/><div><h2>{group.country}</h2><span>{group.places.length} {group.places.length === 1 ? "place" : "places"}</span></div></div>
-          <ul>{group.places.map(place => <li key={place}><Icon name="pin" size={15}/><span>{place}</span></li>)}</ul>
+          <div className="explored-country-heading"><Photo quadrant={group.photo} src={group.cover} alt={group.country + " travel memories"} fallbackLabel={group.country}/><div><h2>{group.country}</h2><span>{group.places.length} {group.places.length === 1 ? "place" : "places"}</span></div></div>
+          <ul>{group.places.map(place => <li key={place.name}>
+            <Photo className="explored-place-photo" quadrant={group.photo} src={place.photo || group.cover} alt={place.name + " memory photo"} fallbackLabel={place.name}/>
+            <div className="explored-place-copy"><span>{place.name}</span>{place.caption && <small>{place.caption}</small>}</div>
+            <Icon name="pin" size={14}/>
+          </li>)}</ul>
         </section>)}
       </div>}
   </div>;
@@ -992,6 +1048,67 @@ const scrapbookTemplatePreviews: Record<string, string> = {
   "Rustic Picnic Collage": "/assets/template-rustic-picnic.webp",
 };
 
+type TemplateLayout = {
+  background: string;
+  format: "story" | "page";
+  items: ScrapbookData["items"];
+};
+
+function makeScrapbookTemplateLayout(trip: Trip, memories: Memory[], template: string): TemplateLayout {
+  const photo = (memory: Memory, index: number, x: number, y: number, rotate = 0): ScrapbookData["items"][number] => ({
+    id: memory.id, type: "photo", value: memory.media || "q" + ((trip.quadrant + index) % 4), x, y, rotate,
+  });
+  const text = (value: string, x: number, y: number, style: "country" | "title" | "normal" = "normal", rotate = 0): ScrapbookData["items"][number] => ({
+    id: makeId("template-text"), type: "text", value, x, y, rotate, style,
+  });
+  const photos = memories.slice(0, 6);
+  if (template === "Photo Dump · Aesthetic Grid") return {
+    background: "sage", format: "story",
+    items: [
+      text(trip.country.toUpperCase(), 6, 5, "country"), text("photo dump", 6, 12, "title", -2),
+      ...(photos[0] ? [photo(photos[0], 0, 5, 30, -3)] : []),
+      ...(photos[1] ? [photo(photos[1], 1, 56, 22, 3)] : []),
+      ...(photos[2] ? [photo(photos[2], 2, 56, 43, -2)] : []),
+      ...(photos[3] ? [photo(photos[3], 3, 5, 63, 2)] : []),
+      ...(photos[4] ? [photo(photos[4], 4, 56, 64, 2)] : []),
+      { id: makeId("sticker"), type: "sticker", value: "✦", x: 86, y: 16, rotate: 12 },
+      { id: makeId("tape"), type: "tape", value: "", x: 43, y: 27, rotate: -7 },
+    ],
+  };
+  if (template === "Photo Dump · Torn Paper") return {
+    background: "paper", format: "story",
+    items: [
+      text(trip.country.toUpperCase(), 6, 4, "country"), text("the days we kept", 6, 11, "title"),
+      ...(photos[0] ? [photo(photos[0], 0, 5, 25, -4)] : []),
+      ...(photos[1] ? [photo(photos[1], 1, 54, 22, 3)] : []),
+      ...(photos[2] ? [photo(photos[2], 2, 7, 52, 3)] : []),
+      ...(photos[3] ? [photo(photos[3], 3, 55, 53, -3)] : []),
+      ...(photos[4] ? [photo(photos[4], 4, 30, 77, -2)] : []),
+      { id: makeId("sticker"), type: "sticker", value: "♥", x: 82, y: 82, rotate: -10 },
+    ],
+  };
+  if (template === "Rustic Picnic Collage") return {
+    background: "paper", format: "page",
+    items: [
+      text(trip.country.toUpperCase(), 6, 5, "country"), text("A little picnic of memories", 6, 12, "title"),
+      ...(photos[0] ? [photo(photos[0], 0, 5, 27, -3)] : []),
+      ...(photos[1] ? [photo(photos[1], 1, 57, 19, 2)] : []),
+      ...(photos[2] ? [photo(photos[2], 2, 57, 48, -2)] : []),
+      ...(photos[3] ? [photo(photos[3], 3, 25, 69, 3)] : []),
+      { id: makeId("sticker"), type: "sticker", value: "✿", x: 84, y: 83, rotate: 8 },
+    ],
+  };
+  return {
+    background: "paper", format: "story",
+    items: [
+      text(trip.country.toUpperCase(), 8, 12, "country"), text(trip.name, 8, 18, "title"),
+      ...photos.slice(0, 2).map((memory, index) => photo(memory, index, index === 0 ? 8 : 54, index === 0 ? 33 : 62, index ? 5 : -4)),
+    ],
+  };
+}
+
+
+
 function MagicBuilder({ trip, close, save }: { trip: Trip; close: () => void; save: (scrapbook: ScrapbookData) => void }) {
   const [selected, setSelected] = useState(trip.memories.map(item => item.id));
   const [template, setTemplate] = useState(trip.scrapbook?.template || scrapbookTemplates[0]);
@@ -1002,7 +1119,10 @@ function MagicBuilder({ trip, close, save }: { trip: Trip; close: () => void; sa
   const [story, setStory] = useState("");
   const generate = () => { setStory(suggestedStory); setGenerated(true); };
   return <div className="full-screen builder-screen">
-    <div className="builder-nav"><button onClick={close}><Icon name="back"/></button><div><p>Magic scrapbook</p><span>Local template assistant</span></div><button disabled={!generated} onClick={() => save({ mode: "magic", template, title: `${trip.destination} — a travel story`, story, background: "paper", items: picked.map((item, index) => ({ id: item.id, type: "photo", value: item.media || `q${(trip.quadrant + index) % 4}`, x: 12 + (index % 2) * 46, y: 18 + index * 22, rotate: index % 2 ? 4 : -4 })) })}>Save</button></div>
+    <div className="builder-nav"><button onClick={close}><Icon name="back"/></button><div><p>Magic scrapbook</p><span>Local template assistant</span></div><button disabled={!generated} onClick={() => {
+        const layout = makeScrapbookTemplateLayout(trip, picked, template);
+        save({ mode: "magic", template, title: `${trip.destination} — a travel story`, story, background: layout.background, format: layout.format, items: layout.items });
+      }}>Save</button></div>
     <div className="builder-scroll">
       <p className="eyebrow coral">STEP 1 · CHOOSE MEMORIES</p><h2>Select the moments to include</h2>
       <div className="memory-picker">{trip.memories.map((item, index) => <button className={selected.includes(item.id) ? "selected" : ""} onClick={() => setSelected(selected.includes(item.id) ? selected.filter(id => id !== item.id) : [...selected, item.id])} key={item.id}><Photo quadrant={(trip.quadrant + index) % 4} src={item.mediaType === "image" ? item.media : undefined}/><span><Icon name="check" size={14}/></span><b>{item.caption}</b></button>)}</div>
@@ -1055,57 +1175,11 @@ function DiyBuilder({ trip, close, save }: { trip: Trip; close: () => void; save
   };
 
   const applyTemplate = (name: string) => {
+    const layout = makeScrapbookTemplateLayout(trip, trip.memories, name);
     setTemplate(name);
-    const photoItem = (memory: Memory, index: number, x: number, y: number, rotate = 0): ScrapbookData["items"][number] => ({
-      id: memory.id,
-      type: "photo",
-      value: memory.media || "q" + ((trip.quadrant + index) % 4),
-      x, y, rotate,
-    });
-    const textItem = (value: string, x: number, y: number, style: "country" | "title" | "normal" = "normal", rotate = 0): ScrapbookData["items"][number] => ({
-      id: makeId("template-text"), type: "text", value, x, y, rotate, style,
-    });
-
-    if (name === "Photo Dump · Aesthetic Grid") {
-      setFormat("story");
-      setBackground("sage");
-      const photos = trip.memories.slice(0, 5).map((memory, index) => index === 0
-        ? photoItem(memory, index, 5, 34, -3)
-        : photoItem(memory, index, 54, 7 + (index - 1) * 22, 0));
-      setItems([
-        textItem(trip.country.toUpperCase(), 7, 6, "country"),
-        textItem("photo dump", 7, 13, "title", -2),
-        ...photos,
-        { id: makeId("sticker"), type: "sticker", value: "✦", x: 82, y: 26, rotate: 12 },
-      ]);
-    } else if (name === "Photo Dump · Torn Paper") {
-      setFormat("story");
-      setBackground("paper");
-      const photos = trip.memories.slice(0, 6).map((memory, index) =>
-        photoItem(memory, index, index % 2 ? 52 : 5, 19 + Math.floor(index / 2) * 25, index % 2 ? 3 : -3));
-      setItems([
-        textItem(trip.country.toUpperCase(), 7, 5, "country"),
-        textItem("photo dump", 7, 11, "title"),
-        ...photos,
-        { id: makeId("sticker"), type: "sticker", value: "♥", x: 43, y: 87, rotate: -10 },
-      ]);
-    } else if (name === "Rustic Picnic Collage") {
-      setFormat("page");
-      setBackground("paper");
-      const photos = trip.memories.slice(0, 4).map((memory, index) => index === 0
-        ? photoItem(memory, index, 5, 25, -3)
-        : photoItem(memory, index, 57, 8 + (index - 1) * 29, index % 2 ? 2 : -2));
-      setItems([
-        textItem(trip.country.toUpperCase(), 7, 5, "country"),
-        textItem("A picnic story", 7, 11, "title"),
-        ...photos,
-        { id: makeId("sticker"), type: "sticker", value: "✿", x: 80, y: 86, rotate: 8 },
-      ]);
-    } else {
-      setFormat("story");
-      setBackground("paper");
-      setItems(initialItems);
-    }
+    setFormat(layout.format);
+    setBackground(layout.background);
+    setItems(layout.items);
     setSelected(null);
   };
 
@@ -1264,7 +1338,7 @@ function DiyBuilder({ trip, close, save }: { trip: Trip; close: () => void; save
           {item.type === "photo"
             ? item.value.startsWith("q")
               ? <Photo quadrant={Number(item.value.slice(1))}/>
-              : <img src={item.value} alt="Travel memory"/>
+              : <Photo src={item.value} alt="Travel memory" fallbackLabel="PHOTO"/>
             : item.type === "sticker"
               ? item.value
               : item.type === "tape"
@@ -1307,23 +1381,34 @@ function Scrapbook({ trip, close, openStory }: { trip?: Trip; close: () => void;
       : saved?.template?.toLowerCase().includes("picnic")
         ? "rustic-picnic-collage"
         : "classic";
+  const savedPhotoItems = saved?.items.filter(item => item.type === "photo") || [];
+  const savedTitle = saved?.items.find(item => item.type === "text" && item.style === "title")?.value;
 
   const renderBookPage = (index: number, side: "left" | "right") => {
     const memory = memories[index];
-    const photo = memory?.mediaType === "image" ? memory.media : trip?.cover;
+    const savedPhoto = savedPhotoItems[index];
+    const photo = memory?.mediaType === "image" && hasUsablePhoto(memory.media)
+      ? memory.media
+      : savedPhoto?.value && !savedPhoto.value.startsWith("q")
+        ? savedPhoto.value
+        : trip?.cover || countryCoverPhotos[normalizeCountry(trip?.country || "")];
+    const templateLabel = templateClass === "photo-dump-aesthetic-grid" ? "PHOTO DUMP"
+      : templateClass === "photo-dump-torn-paper" ? "THE DAYS WE KEPT"
+        : templateClass === "rustic-picnic-collage" ? "PICNIC MEMORIES" : "";
     return <article className={"book-page book-page-" + side + (!memory ? " book-page-empty" : "")} key={side + "-" + index}>
       <div className="book-page-meta">
         <span>{memory?.date || trip?.startDate || "BON VOYAGE"}</span>
         <span>{String(index + 1).padStart(2, "0")}</span>
       </div>
+      {templateLabel && <span className="book-template-label">{templateLabel} <b>✦</b></span>}
       <div className="book-page-copy">
         <p>{trip?.country?.toUpperCase() || "TRAVEL JOURNAL"}</p>
-        <h2>{memory?.caption || saved?.title || (index === 0 ? "Every journey deserves a story" : "The story continues")}</h2>
+        <h2>{memory?.caption || savedTitle || saved?.title || (index === 0 ? "Every journey deserves a story" : "The story continues")}</h2>
       </div>
       <div className="book-page-photo">
         {memory?.mediaType === "video"
           ? <div className="book-video-placeholder">▶ VIDEO MEMORY</div>
-          : <Photo quadrant={((trip?.quadrant || 0) + index) % 4} src={photo}/>}
+          : <Photo quadrant={((trip?.quadrant || 0) + index) % 4} src={photo} alt={memory?.caption || trip?.destination || "Travel memory"} fallbackLabel={memory?.location || trip?.country || "✦"}/>}
       </div>
       <p className="book-page-note">{memory?.note || saved?.story || "A little moment, saved just as it was."}</p>
       <div className="book-page-footer">
@@ -1360,8 +1445,8 @@ function Scrapbook({ trip, close, openStory }: { trip?: Trip; close: () => void;
       </div>
       <div className="scrap-canvas">
         <div className="washi tape-one"/><div className="washi tape-two"/>
-        <div className="polaroid main-polaroid"><Photo quadrant={(trip?.quadrant || 0) + page > 3 ? page % 4 : (trip?.quadrant || page)} src={current?.mediaType === "image" ? current.media : trip?.cover}/><span>{current?.caption || "Lost in the neon glow ♡"}</span></div>
-        <div className="polaroid small-polaroid"><Photo quadrant={(page + 3) % 4}/><span>{current?.location || "little details"}</span></div>
+        <div className="polaroid main-polaroid"><Photo quadrant={(trip?.quadrant || 0) + page > 3 ? page % 4 : (trip?.quadrant || page)} src={current?.mediaType === "image" ? current.media : trip?.cover || countryCoverPhotos[normalizeCountry(trip?.country || "")]} alt={current?.caption || "Travel memory"} fallbackLabel={current?.location || trip?.country || "✦"}/><span>{current?.caption || "Lost in the neon glow ♡"}</span></div>
+        <div className="polaroid small-polaroid"><Photo quadrant={(page + 3) % 4} src={memories[(page + 1) % Math.max(memories.length, 1)]?.mediaType === "image" ? memories[(page + 1) % Math.max(memories.length, 1)].media : undefined} alt="Another travel memory" fallbackLabel="✦"/><span>{memories[(page + 1) % Math.max(memories.length, 1)]?.location || "little details"}</span></div>
         <p className="hand-note">{current?.note || saved?.story || "The city felt like a movie — busy, bright, and somehow full of tiny quiet corners."}</p>
         <div className="scrap-stamp">{(trip?.destination || "TRAVEL").toUpperCase()}<br/><b>{trip?.startDate.slice(0, 4) || "2025"}</b></div>
         <div className="flower">✿</div><div className="star-sticker">you are<br/>here ★</div>
