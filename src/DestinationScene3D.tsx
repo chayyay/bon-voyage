@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
-type Terrain = "tropical" | "coast" | "alpine" | "desert" | "rainforest" | "savanna" | "arctic" | "urban" | "river" | "steppe" | "highlands" | "island";
+type Terrain = "tropical" | "coast" | "alpine" | "desert" | "rainforest" | "savanna" | "arctic" | "urban" | "river" | "steppe" | "highlands" | "island" | "forest" | "lake";
 type LandmarkKind =
   | "eiffel" | "tower" | "temple" | "pagoda" | "mountain" | "volcano" | "pyramid" | "dome"
   | "castle" | "fortress" | "bridge" | "beach" | "waterfall" | "mosque" | "opera" | "statue"
@@ -9,7 +9,7 @@ type LandmarkKind =
   | "arch" | "monument" | "saltflat" | "canyon" | "crater" | "reef" | "hills" | "fjord"
   | "parliament" | "cathedral" | "island" | "wetland" | "rock" | "bay" | "safari" | "canal"
   | "mangrove" | "glacier" | "baobab" | "cave" | "ziggurat" | "kasbah" | "saltlake"
-  | "palace" | "garden" | "yurt" | "oldtown" | "wall" | "colosseum";
+  | "palace" | "garden" | "yurt" | "oldtown" | "wall" | "colosseum" | "river";
 
 type SceneSpec = { kind: LandmarkKind; terrain: Terrain; names: [string, string, string] };
 export type DestinationLandmark = { name: string; region: string; description: string };
@@ -215,6 +215,8 @@ const palettes: Record<Terrain, { sky: string; ground: string; base: string; wat
   steppe: { sky: "#e9ebdf", ground: "#d9c99e", base: "#aa9877", water: "#8fc4c9", hill: "#b8bf93", rock: "#a88e6b", foliage: "#87986c", accent: "#d4a16f" },
   highlands: { sky: "#e1edf0", ground: "#d7d8c7", base: "#a69c82", water: "#83c5ce", hill: "#a9bd9e", rock: "#8e9989", foliage: "#708f72", accent: "#dca17d" },
   island: { sky: "#dceef1", ground: "#e8d6aa", base: "#bca27d", water: "#72c5ce", hill: "#a8c59a", rock: "#a98a69", foliage: "#4e9775", accent: "#e8a17e" },
+  forest: { sky: "#e0ece4", ground: "#b8c99f", base: "#8d876e", water: "#83c6c5", hill: "#9fb990", rock: "#8b8d78", foliage: "#557f62", accent: "#d5a27b" },
+  lake: { sky: "#e0edf2", ground: "#d7d9c8", base: "#a6a894", water: "#78c5d2", hill: "#a8c19f", rock: "#929f99", foliage: "#718e78", accent: "#e3b18c" },
 };
 
 function mat(color: string, roughness = 0.88, metalness = 0) {
@@ -678,6 +680,7 @@ function buildLandmark(parent: THREE.Group, kind: LandmarkKind, palette: typeof 
     case "rock": buildRock(parent, palette); break;
     case "safari": buildSafari(parent, palette); break;
     case "canal": buildCanal(parent, palette); break;
+    case "river": buildRiver(parent, palette); break;
     case "mangrove": buildMangrove(parent, palette); break;
     case "glacier": buildGlacier(parent, palette); break;
     case "baobab": buildBaobab(parent, palette); break;
@@ -759,6 +762,17 @@ function addLandscape(world: THREE.Group, terrain: Terrain, palette: typeof pale
     addBox(world, 0, 0.05, 2.05, 3.4, 0.06, 0.5, palette.water, 0.28);
     addPine(world, -2.65, -1.35, 0.62, palette.foliage);
     addHouse(world, 2.55, -1.2, 0.64, "#e8dcc5", palette.accent);
+  } else if (terrain === "forest") {
+    addPine(world, -2.65, 1.25, 0.92, palette.foliage);
+    addPine(world, -2.1, -1.4, 0.72, palette.foliage);
+    addPine(world, 2.65, 1.35, 0.84, palette.foliage);
+    addPine(world, 2.7, -1.5, 0.72, palette.foliage);
+    addSphere(world, 0, 0.1, 2.05, 1.4, 0.05, 0.38, palette.water, 0.25);
+  } else if (terrain === "lake") {
+    addSphere(world, 0, 0.08, 1.95, 1.75, 0.06, 0.62, palette.water, 0.25);
+    addCone(world, -2.55, 0.06, -1.4, 0.72, 1.08, palette.rock, 7);
+    addCone(world, 2.55, 0.06, -1.45, 0.68, 0.98, palette.hill, 7);
+    addPine(world, -2.65, 1.35, 0.62, palette.foliage);
   } else if (terrain === "steppe") {
     addSphere(world, -2.25, 0.16, 1.5, 1.5, 0.3, 0.8, palette.hill);
     addSphere(world, 2.4, 0.18, -1.45, 1.3, 0.34, 0.8, "#c9bc92");
