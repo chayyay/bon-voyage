@@ -11,13 +11,24 @@ export type Memory = {
   mediaType?: "image" | "video";
 };
 
+export type ScrapbookItem = {
+  id: string;
+  type: "photo" | "text" | "sticker" | "tape";
+  value: string;
+  x: number;
+  y: number;
+  rotate: number;
+  style?: "country" | "title" | "normal";
+  picnicFrame?: number;
+};
+
 export type ScrapbookData = {
   mode: "magic" | "diy";
   template: string;
   title: string;
   story: string;
   background: string;
-  items: { id: string; type: "photo" | "text" | "sticker" | "tape"; value: string; x: number; y: number; rotate: number; style?: "country" | "title" | "normal" }[];
+  items: ScrapbookItem[];
   format?: "story" | "page";
 };
 
@@ -76,6 +87,7 @@ export const countryCoverPhotos: Record<string, string> = {
   japan: demoMemoryPhotos.shibuya,
   france: demoMemoryPhotos.montmartre,
   indonesia: demoMemoryPhotos.ubud,
+  china: "https://images.unsplash.com/photo-1548919973-5cef591cdbc9?auto=format&fit=crop&w=1600&q=85",
 };
 
 export const placeCoverPhotos: Record<string, string> = {
@@ -87,11 +99,13 @@ export const placeCoverPhotos: Record<string, string> = {
   "mount bromo": demoMemoryPhotos.mountBromo,
 };
 
+export const exampleTravelCompanions = "Celine, Christie, 陆奕辰";
+
 export const initialData: AppData = {
   profile: {
-    name: "Alex Morgan",
-    username: "@alexwanders",
-    home: "London, UK",
+    name: "Jane Doe",
+    username: "@janedoe",
+    home: "Shenzhen, China",
     bio: "Collecting little moments, beautiful places and stories worth remembering.",
   },
   collections: [
@@ -106,7 +120,7 @@ export const initialData: AppData = {
     {
       id: "tokyo", name: "Tokyo Adventure", destination: "Tokyo", country: "Japan",
       startDate: "2025-04-12", endDate: "2025-04-18", status: "Ongoing", private: true,
-      companions: "Maya, Theo", quadrant: 0, cover: demoMemoryPhotos.shibuya,
+      companions: exampleTravelCompanions, quadrant: 0, cover: demoMemoryPhotos.shibuya,
       memories: [
         memory("tokyo-1", "Lost in the neon glow", "The city felt electric and alive beneath the Shibuya lights.", "2025-04-12", "Shibuya", ["night", "city"], demoMemoryPhotos.shibuya),
         memory("tokyo-2", "A slower kind of morning", "A lovely street-side moment in Harajuku.", "2025-04-13", "Harajuku", ["coffee", "street"], demoMemoryPhotos.harajuku),
@@ -142,6 +156,11 @@ function restoreAppData(value: unknown): AppData {
   if (!isRecord(value)) return initialData;
 
   const savedProfile = isRecord(value.profile) ? value.profile : {};
+  const demoProfile = initialData.profile;
+  const hasLegacyDemoDetails = savedProfile.username === "@alexwanders" && savedProfile.home === "London, UK";
+  const hasOriginalDemoProfile = hasLegacyDemoDetails
+    && savedProfile.name === "Alex Morgan"
+    && savedProfile.bio === demoProfile.bio;
   const tripsSource = Array.isArray(value.trips) ? value.trips : initialData.trips;
   const collectionsSource = Array.isArray(value.collections) ? value.collections : initialData.collections;
   const placesSource = Array.isArray(value.places) ? value.places : initialData.places;
@@ -196,7 +215,9 @@ function restoreAppData(value: unknown): AppData {
       endDate,
       status,
       private: typeof trip.private === "boolean" ? trip.private : false,
-      companions: safeString(trip.companions, ""),
+      companions: tripId === "tokyo" && trip.companions === "Maya, Theo"
+        ? exampleTravelCompanions
+        : safeString(trip.companions, ""),
       quadrant: typeof trip.quadrant === "number" && Number.isFinite(trip.quadrant) ? trip.quadrant : index % 4,
       cover: typeof trip.cover === "string" && !trip.cover.startsWith("/memories/") ? trip.cover : demoTrip?.cover,
       memories,
@@ -240,10 +261,10 @@ function restoreAppData(value: unknown): AppData {
 
   return {
     profile: {
-      name: safeString(savedProfile.name, initialData.profile.name),
-      username: safeString(savedProfile.username, initialData.profile.username),
-      home: safeString(savedProfile.home, initialData.profile.home),
-      bio: safeString(savedProfile.bio, initialData.profile.bio),
+      name: hasOriginalDemoProfile ? demoProfile.name : safeString(savedProfile.name, demoProfile.name),
+      username: hasLegacyDemoDetails ? demoProfile.username : safeString(savedProfile.username, demoProfile.username),
+      home: hasLegacyDemoDetails ? demoProfile.home : safeString(savedProfile.home, demoProfile.home),
+      bio: safeString(savedProfile.bio, demoProfile.bio),
     },
     trips,
     collections,
@@ -277,7 +298,7 @@ export function makeId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-export function fileToDataUrl(file: File, maxSize = 1200): Promise<string> {
+export function fileToDataUrl(file: File, maxSize = 1200, quality = .78): Promise<string> {
   if (file.type.startsWith("video/")) {
     return new Promise((resolve, reject) => {
       if (file.size > 2_000_000) return reject(new Error("For local storage, choose a video under 2 MB."));
@@ -297,7 +318,7 @@ export function fileToDataUrl(file: File, maxSize = 1200): Promise<string> {
         canvas.width = Math.round(image.width * scale);
         canvas.height = Math.round(image.height * scale);
         canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", .78));
+        resolve(canvas.toDataURL("image/jpeg", quality));
       };
       image.onerror = () => reject(new Error("Could not process this image."));
       image.src = String(reader.result);

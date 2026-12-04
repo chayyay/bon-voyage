@@ -138,7 +138,7 @@ export default function TravelScrapbook({
     try {
       const results = await Promise.all(chosen.map(file => {
         if (!file.type.startsWith("image/") && !/\.(heic|heif|jpg|jpeg|png|webp)$/i.test(file.name)) throw new Error("Choose image files.");
-        return fileToDataUrl(file, 1600);
+        return fileToDataUrl(file, 1920, .9);
       }));
       setGalleryPhotos(current => {
         const next = { ...current };
@@ -146,7 +146,7 @@ export default function TravelScrapbook({
         return next;
       });
     } catch {
-      setExportError("Couldn't open this photo. Try a JPG or PNG from your gallery.");
+      setExportError("Couldn't open this photo. Try a JPG, PNG, WebP, or HEIC image from your gallery.");
     } finally {
       setIsUploading(false);
     }
@@ -196,6 +196,16 @@ export default function TravelScrapbook({
     setSaveNotice("");
   };
 
+  const removeGalleryPhoto = (slotId: string) => {
+    const key = template + ":" + slotId;
+    setGalleryPhotos(current => {
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+    setSaveNotice("");
+  };
+
   const handleSave = () => {
     onSave({ template, title: storyTitle, photoAssignments, galleryPhotos });
     setSaveNotice("Your Story Studio layout has been saved to this trip.");
@@ -216,48 +226,26 @@ export default function TravelScrapbook({
         await image.decode();
         if (!image.naturalWidth || !image.naturalHeight) throw new Error("Photo failed to load.");
       }));
-      const bounds = stage.getBoundingClientRect();
-      const width = stage.offsetWidth;
-      const height = width * 16 / 9;
-      if (!width || !bounds.height) throw new Error("Story preview is not visible.");
+      if (!stage.offsetWidth || !stage.offsetHeight) throw new Error("Story preview is not visible.");
 
-      // html2canvas does not reliably support object-fit or several scrapbook CSS effects.
-      // Freeze the browser-resolved layout, retaining exact preview proportions.
+      // Compose from a dedicated 1080 × 1920 stage. Freezing the preview's computed
+      // pixel styles made container-query artwork remain at mobile-preview scale in
+      // the PNG, which caused shifted text and clipped layouts.
       const clone = stage.cloneNode(true) as HTMLDivElement;
-      const originalNodes = [stage, ...Array.from(stage.querySelectorAll<HTMLElement | SVGElement>("*"))];
-      const clonedNodes = [clone, ...Array.from(clone.querySelectorAll<HTMLElement | SVGElement>("*"))];
-      const pseudoRules: string[] = [];
-      const copyStyle = (from: CSSStyleDeclaration, to: CSSStyleDeclaration) => {
-        for (let i = 0; i < from.length; i++) {
-          const property = from.item(i);
-          to.setProperty(property, from.getPropertyValue(property));
-        }
-      };
-      originalNodes.forEach((node, index) => {
-        const target = clonedNodes[index];
-        copyStyle(getComputedStyle(node), target.style);
-        target.setAttribute("data-export-node", String(index));
-        for (const pseudo of ["::before", "::after"]) {
-          const computed = getComputedStyle(node, pseudo);
-          if (computed.content === "none" || computed.content === "normal") continue;
-          const declarations = Array.from(computed).map(key => key + ":" + computed.getPropertyValue(key) + ";").join("");
-          pseudoRules.push('[data-export-node="' + index + '"]' + pseudo + "{" + declarations + "}");
-        }
-      });
-      Object.assign(clone.style, { width: width + "px", height: height + "px", minWidth: "0", maxWidth: "none", minHeight: "0", maxHeight: "none", margin: "0", borderRadius: "0", boxShadow: "none", transform: "none", position: "relative", flex: "none" });
+      Object.assign(clone.style, { width: "1080px", height: "1920px", minWidth: "1080px", maxWidth: "1080px", minHeight: "1920px", maxHeight: "1920px", margin: "0", borderRadius: "0", boxShadow: "none", transform: "none", position: "relative", flex: "none" });
 
-      // Pre-crop every image at its actual frame aspect ratio, so even the fallback
-      // renderer cannot stretch portraits or landscape photos.
+      // Pre-crop at the export frame dimensions. This preserves each source image's
+      // aspect ratio while avoiding html2canvas object-fit inconsistencies.
       const clonedImages = Array.from(clone.querySelectorAll("img"));
       images.forEach((image, index) => {
         const target = clonedImages[index];
-        const w = image.clientWidth;
-        const h = image.clientHeight;
+        const scale = 1080 / stage.offsetWidth;
+        const w = image.clientWidth * scale;
+        const h = image.clientHeight * scale;
         if (!w || !h) throw new Error("Invalid photo frame size.");
         const crop = document.createElement("canvas");
-        const resolution = 1080 / width;
-        crop.width = Math.max(1, Math.round(w * resolution));
-        crop.height = Math.max(1, Math.round(h * resolution));
+        crop.width = Math.max(1, Math.round(w));
+        crop.height = Math.max(1, Math.round(h));
         const ctx = crop.getContext("2d");
         if (!ctx) throw new Error("Canvas unavailable.");
         const ratio = Math.max(crop.width / image.naturalWidth, crop.height / image.naturalHeight);
@@ -274,23 +262,17 @@ export default function TravelScrapbook({
       const context = output.getContext("2d");
       if (!context) throw new Error("Image export is not supported in this browser.");
 
-      // Render the fixed-ratio clone using html2canvas, with explicit pre-cropped
-      // image pixels and computed dimensions rather than unsupported CSS units.
       const host = document.createElement("div");
-      Object.assign(host.style, {position:"fixed",left:"-10000px",top:"0",width:width+"px",height:height+"px",pointerEvents:"none"});
-      const style = document.createElement("style");
-      style.textContent = pseudoRules.join("\n");
-      host.append(style, clone);
+      Object.assign(host.style, {position:"fixed",left:"-12000px",top:"0",width:"1080px",height:"1920px",pointerEvents:"none",overflow:"hidden"});
+      host.append(clone);
       document.body.appendChild(host);
       try {
         await Promise.all(clonedImages.map(image => image.decode()));
         const rendered = await html2canvas(clone, {
-          backgroundColor: "#f4f0e8", scale: 1080 / width,
-          width, height, useCORS: true, allowTaint: false, logging: false,
+          backgroundColor: "#f4f0e8", scale: 1,
+          width: 1080, height: 1920, useCORS: true, allowTaint: false, logging: false,
         });
-        // Uniform scaling only; at most a subpixel difference from canvas rounding.
-        const scale = 1080 / rendered.width;
-        context.drawImage(rendered, 0, 0, rendered.width * scale, rendered.height * scale);
+        context.drawImage(rendered, 0, 0, 1080, 1920);
       } finally {
         host.remove();
       }
@@ -331,7 +313,7 @@ export default function TravelScrapbook({
 
   return (
     <section className="ts-editor">
-      <input ref={pickerRef} type="file" accept="image/*" hidden onChange={event => { void importGallery(event.currentTarget.files); }} />
+      <input ref={pickerRef} type="file" accept="image/*" multiple hidden onChange={event => { void importGallery(event.currentTarget.files); }} />
       <header className="ts-header">
         <div className="ts-heading-row">
           <button
@@ -349,19 +331,6 @@ export default function TravelScrapbook({
               Turn your trip photos into a scrapbook-style Instagram Story.
             </p>
           </div>
-        </div>
-        <div className="ts-header-actions">
-          <button type="button" className="ts-save-button" onClick={handleSave}>
-            Save layout
-          </button>
-          <button
-            type="button"
-            className="ts-export-button"
-            onClick={handleExport}
-            disabled={!hasPhotos || isExporting || isUploading}
-          >
-            {isExporting ? "Preparing…" : "Download story ↗"}
-          </button>
         </div>
       </header>
 
@@ -503,19 +472,43 @@ export default function TravelScrapbook({
 
           <div className="ts-control-section ts-gallery-section">
             <button type="button" className="ts-gallery-button" disabled={isUploading || isExporting} onClick={() => pickGallery(activeSlots.map(slot => slot.id))}>{isUploading ? "Adding photos…" : "+ Add photos from gallery"}</button>
-            <p>Tap any photo in the preview to replace it individually.</p>
+            <section className="ts-photo-customisation" aria-labelledby="story-photo-controls">
+              <h3 className="ts-section-label" id="story-photo-controls">Customise individual photos</h3>
+              <div className="ts-gallery-selections">
+                {activeSlots.map(slot => {
+                  const hasGalleryPhoto = Boolean(galleryPhotos[template + ":" + slot.id]);
+                  return (
+                    <div key={slot.id} className={"ts-slot-row" + (hasGalleryPhoto ? " has-gallery-photo" : "")}>
+                      <button type="button" className="ts-slot-replace" disabled={isUploading || isExporting} onClick={() => pickGallery([slot.id])}>
+                        Replace {slot.label.toLowerCase()}
+                      </button>
+                      {hasGalleryPhoto && (
+                        <button type="button" className="ts-slot-remove" aria-label={"Remove " + slot.label} onClick={() => removeGalleryPhoto(slot.id)}>
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
           </div>
 
           {saveNotice && <p className="ts-save-notice" role="status">{saveNotice}</p>}
           {exportError && <p className="ts-export-error" role="alert">{exportError}</p>}
-          <button
-            type="button"
-            className="ts-export-button ts-export-button--wide"
-            onClick={handleExport}
-            disabled={!hasPhotos || isExporting || isUploading}
-          >
-            {isExporting ? "Preparing your story…" : "Export Instagram Story ↗"}
-          </button>
+          <div className="ts-footer-actions">
+            <button type="button" className="ts-save-button" onClick={handleSave}>
+              Save layout
+            </button>
+            <button
+              type="button"
+              className="ts-export-button ts-export-button--wide"
+              onClick={handleExport}
+              disabled={!hasPhotos || isExporting || isUploading}
+            >
+              {isExporting ? "Preparing your story…" : "Export Instagram Story ↗"}
+            </button>
+          </div>
           <p className="ts-privacy-note">
             Save layout keeps your selected photos on this device.
           </p>

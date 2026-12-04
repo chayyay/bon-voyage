@@ -6,6 +6,8 @@ import TravelScrapbook, { type ScrapbookPhoto } from "./components/travel-scrapb
 import {
   countryCoverPhotos,
   demoMemoryPhotos,
+  exampleTravelCompanions,
+  initialData,
   placeCoverPhotos,
   fileToDataUrl,
   makeId,
@@ -20,7 +22,7 @@ import {
 } from "./store";
 
 type Tab = "home" | "trips" | "world" | "profile";
-type Modal = null | "create" | "trip" | "memory" | "place" | "collection" | "profile" | "story" | "scrapbookMode" | "magic" | "diy" | "storyTemplates" | "pickStoryTrip" | "pickScrapbookTrip";
+type Modal = null | "create" | "trip" | "memory" | "place" | "collection" | "profile" | "diy" | "storyTemplates" | "pickStoryTrip" | "pickScrapbookTrip";
 
 const Icon = ({ name, size = 20 }: { name: string; size?: number }) => {
   const paths: Record<string, React.ReactNode> = {
@@ -87,6 +89,8 @@ function Home({ data, open, setTab, openJournal, openScrapbook }: { data: AppDat
   const recent = data.trips.filter(trip => trip.status === "Past").slice(0, 2);
   const upcoming = data.trips.filter(trip => trip.status === "Upcoming").sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
   const featured = data.trips.find(trip => trip.scrapbook) || data.trips.find(trip => trip.memories.length > 0) || data.trips[0];
+  const useTokyoScrapbookCover = featured?.id === "tokyo"
+    && (!featured.cover || featured.cover === demoMemoryPhotos.shibuya);
   return <div className="screen home-screen">
     <div className="home-top">
       <div>
@@ -116,7 +120,9 @@ function Home({ data, open, setTab, openJournal, openScrapbook }: { data: AppDat
     {featured && <section className="featured-section">
       <div className="section-title"><div><p className="eyebrow coral">FROM YOUR JOURNAL</p><h2>Featured scrapbook</h2></div></div>
       <button className="hero-card featured-hero" onClick={() => openScrapbook(featured.id)}>
-        <Photo quadrant={featured.quadrant} className="hero-photo" src={featured.cover}/>
+        <Photo quadrant={featured.quadrant} className="hero-photo"
+          src={useTokyoScrapbookCover ? "/assets/tokyo-featured-scrapbook.jpg" : featured.cover}
+          alt={useTokyoScrapbookCover ? "Mount Fuji and a pagoda at sunset" : featured.destination}/>
         <div className="hero-shade"/>
         <span className="tape">{featured.country.toUpperCase()} · {new Date(featured.startDate + "T00:00:00").getFullYear()}</span>
         <div className="hero-copy"><p>{featured.scrapbook ? "A scrapbook you created" : "A story from your travels"}</p><h2>{featured.scrapbook?.title || ("Little moments in " + featured.destination)}</h2><span>{featured.memories.length} memories · Open scrapbook <Icon name="arrow" size={16}/></span></div>
@@ -186,6 +192,25 @@ function normalizeCountry(value: string) {
 type ExploredPlace = { name: string; photo?: string; caption?: string; note?: string };
 type ExploredPlaceGroup = { country: string; places: ExploredPlace[]; photo: number; cover?: string };
 type CollectionMemoryEntry = { memory: Memory; tripName: string; country: string; quadrant: number };
+
+const LANDMARK_PHOTOS: Record<string, string> = {
+  "indonesia:balibeach": "https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=1200&q=85",
+  "indonesia:borobudur": "https://images.unsplash.com/photo-1584810359583-96fc3448beaa?auto=format&fit=crop&w=1200&q=85",
+  "indonesia:mountbromo": "https://images.unsplash.com/photo-1555400038-63f5ba517a47?auto=format&fit=crop&w=1200&q=85",
+  "france:eiffeltower": "https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=1200&q=85",
+  "france:seineriverside": "https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=1200&q=85",
+  "france:louvremuseum": "https://images.unsplash.com/photo-1499856871958-5b9627545d1a?auto=format&fit=crop&w=1200&q=85",
+  "japan:mountfuji": "https://images.unsplash.com/photo-1490806843957-31f4c9a91c65?auto=format&fit=crop&w=1200&q=85",
+  "japan:kyotopagoda": "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=1200&q=85",
+  "japan:arashiyamabamboogrove": "https://images.unsplash.com/photo-1497250681960-ef046c08a56e?auto=format&fit=crop&w=1200&q=85",
+  "china:greatwallofchina": "https://images.unsplash.com/photo-1508804185872-d7badad00f7d?auto=format&fit=crop&w=1200&q=85",
+  "china:forbiddencity": "https://images.unsplash.com/photo-1545569341-9eb8b30979d9?auto=format&fit=crop&w=1200&q=85",
+  "china:zhangjiajiepeaks": "https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1200&q=85",
+};
+
+function getLandmarkPhoto(country: string, landmark: string) {
+  return LANDMARK_PHOTOS[normalizeCountry(country) + ":" + normalizeCountry(landmark)] || countryCoverPhotos[normalizeCountry(country)];
+}
 
 function hasUsablePhoto(value?: string) {
   return Boolean(value && !value.startsWith("/memories/"));
@@ -351,13 +376,13 @@ function DestinationDiorama({ feature, memory, onBack, openScrapbook, isWishlist
     <div className="destination-nav"><button onClick={onBack}><Icon name="back"/> Earth</button><span>MINIATURE ATLAS · {name.toUpperCase()}</span></div>
     <div className="diorama diorama-3d">
       <DestinationScene3D country={name} onSelect={setLocation} />
-      {location !== null && <div className="location-popover"><Photo quadrant={(location + (data?.photo || 0)) % 4}/><div><span>{scene[location].region}</span><h3>{scene[location].name}</h3><p>{scene[location].description}</p><button onClick={openScrapbook}>{data ? `${Math.max(2, data.memories - location * 9)} memories` : "Explore memories"} <Icon name="arrow" size={13}/></button></div><button className="location-close" onClick={() => setLocation(null)}><Icon name="close" size={13}/></button></div>}
+      {location !== null && <div className="location-popover"><img className="landmark-photo" src={getLandmarkPhoto(name, scene[location].name)} alt={scene[location].name} /><div><span>{scene[location].region}</span><h3>{scene[location].name}</h3><p>{scene[location].description}</p><button onClick={openScrapbook}>{data ? `${Math.max(2, data.memories - location * 9)} memories` : "Explore memories"} <Icon name="arrow" size={13}/></button></div><button className="location-close" onClick={() => setLocation(null)}><Icon name="close" size={13}/></button></div>}
     </div>
     <div className="country-card destination-card">
       <div className="country-top"><span className="flag">{flagEmoji(code)}</span><div><p>{data ? "A chapter from your atlas" : "A new story awaits"}</p><h2>{name}</h2></div><span className="visited-badge">{data ? "Visited" : "Wishlist"}</span></div>
       {data ? <>
         <div className="country-stats"><div><b>{data.trips}</b><span>trips</span></div><div><b>{data.memories}</b><span>memories</span></div><div><b>{data.places}</b><span>places</span></div></div>
-        <div className="country-card-footer"><div className="tiny-photos"><Photo quadrant={data.photo}/><Photo quadrant={(data.photo + 1) % 4}/><Photo quadrant={(data.photo + 3) % 4}/><span>+{data.memories - 3}</span></div><button onClick={openScrapbook}>Open scrapbook <Icon name="arrow" size={15}/></button></div>
+        <div className="country-card-footer"><button onClick={openScrapbook}>Open scrapbook <Icon name="arrow" size={15}/></button></div>
       </> : <><p className="wishlist-copy">You haven’t visited yet. Save it to your wishlist and start dreaming.</p><button className="wishlist-button" onClick={onAddToWishlist} disabled={isWishlisted}><Icon name="heart" size={16}/> {isWishlisted ? "Saved to wishlist" : "Add to wishlist"}</button>{isWishlisted && <p className="wishlist-saved-note">Saved in My World · My Plans.</p>}</>}
     </div>
   </div>;
@@ -589,7 +614,7 @@ function Explore({ data, openScrapbook, onAddToWishlist, embedded = false }: { d
     <div className="atlas-shortcuts">
       <span>Explore featured miniatures</span>
       <div>
-        {Array.from(new Set(["France", "Japan", ...visitedFeatures.map(featureName)])).slice(0, 9).map(name => {
+        {Array.from(new Set(["France", "Japan", "Indonesia", ...visitedFeatures.map(featureName)])).slice(0, 9).map(name => {
           const feature = features.find(item => featureName(item) === name);
           if (!feature) return null;
           const memory = countryMemoryFor(name, data, feature);
@@ -626,55 +651,38 @@ const countryStampDesigns: Record<string, { name: string; detail: string; style:
   southkorea: { name: "SOUTH KOREA", detail: "SEOUL", style: "stamp-coral" },
 };
 
+const PASSPORT_META: Record<string, { greeting: string; sentence: string }> = {
+  japan: { greeting: "こんにちは!", sentence: "From neon crossings to peaceful temples, Japan turns every stop into a beautifully layered memory." },
+  france: { greeting: "Bonjour!", sentence: "France feels cinematic in every little moment, from café mornings to quiet streets full of charm." },
+  indonesia: { greeting: "Halo!", sentence: "Indonesia wraps each journey in warmth, nature, and slow unforgettable moments." },
+  china: { greeting: "你好!", sentence: "China blends ancient landmarks and vibrant city life into one unforgettable journey." },
+};
+
+function getPassportMeta(country?: string) {
+  const key = normalizeCountry(country || "");
+  return PASSPORT_META[key] || {
+    greeting: "Hello!",
+    sentence: "Another journey has been added to your collection.",
+  };
+}
+
 function CountryStampArt({ country }: { country: string }) {
   const key = normalizeCountry(country);
   if (key === "japan") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Mount Fuji and rising sun">
-    <circle cx="72" cy="19" r="11" fill="#e8a16f"/>
-    <path d="M10 65 43 18 76 65Z" fill="#7fa4ad" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
-    <path d="m32 34 11-16 12 18-10-5-7 5Z" fill="#fffdf5"/>
-    <path d="M8 65h84M19 57h62" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-    <path d="M78 47q8-8 13 0m-10 5q7-6 12 0" fill="none" stroke="#d98d9c" strokeWidth="2" strokeLinecap="round"/>
+    <circle cx="72" cy="19" r="11" fill="#e8a16f"/><path d="M10 65 43 18 76 65Z" fill="#7fa4ad" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/><path d="m32 34 11-16 12 18-10-5-7 5Z" fill="#fffdf5"/><path d="M8 65h84M19 57h62" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/><path d="M78 47q8-8 13 0m-10 5q7-6 12 0" fill="none" stroke="#d98d9c" strokeWidth="2" strokeLinecap="round"/>
   </svg>;
   if (key === "france") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Eiffel Tower">
-    <path d="M50 8 30 66h40L50 8Z" fill="#d8a879" fillOpacity=".35" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round"/>
-    <path d="M42 42h16M37 54h26M46 29h8M50 8v-5M38 66l12-22 12 22M41 53l18-14M59 53 41 39" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-    <path d="M19 66h62" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
-    <circle cx="77" cy="18" r="7" fill="#f0d27d"/>
-  </svg>;
-  if (key === "italy") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Roman Colosseum">
-    <path d="M13 29Q50 4 87 29v37H13Z" fill="#d8ad7c" stroke="currentColor" strokeWidth="2.5"/>
-    <path d="M20 34v31m15-31v31m15-31v31m15-31v31m15-31v31" stroke="currentColor" strokeWidth="2"/>
-    <path d="M20 45q7-13 15 0v20m0-20q7-13 15 0v20m0-20q7-13 15 0v20m0-20q7-13 15 0v20" fill="none" stroke="currentColor" strokeWidth="2"/>
-    <path d="M8 66h84" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
+    <path d="M50 8 30 66h40L50 8Z" fill="#d8a879" fillOpacity=".35" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round"/><path d="M42 42h16M37 54h26M46 29h8M50 8v-5M38 66l12-22 12 22M41 53l18-14M59 53 41 39" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/><path d="M19 66h62" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/><circle cx="77" cy="18" r="7" fill="#f0d27d"/>
   </svg>;
   if (key === "indonesia") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Indonesian temple and palm trees">
-    <path d="M25 62h50M31 54h38M36 46h28M41 37h18" stroke="currentColor" strokeWidth="4" strokeLinecap="round"/>
-    <path d="m29 54 21-12 21 12M35 45l15-13 15 13M41 36l9-13 9 13" fill="#d5a76f" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
-    <path d="M15 65V35m0 0q-13-12-10-18 11 3 13 14 2-15 13-16 2 12-10 19" fill="none" stroke="#4e987b" strokeWidth="3" strokeLinecap="round"/>
-    <path d="M85 65V39m0 0q-12-11-9-17 10 3 12 13 2-12 11-13 1 10-11 17" fill="none" stroke="#4e987b" strokeWidth="3" strokeLinecap="round"/>
+    <path d="M25 62h50M31 54h38M36 46h28M41 37h18" stroke="currentColor" strokeWidth="4" strokeLinecap="round"/><path d="m29 54 21-12 21 12M35 45l15-13 15 13M41 36l9-13 9 13" fill="#d5a76f" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/><path d="M15 65V35m0 0q-13-12-10-18 11 3 13 14 2-15 13-16 2 12-10 19" fill="none" stroke="#4e987b" strokeWidth="3" strokeLinecap="round"/><path d="M85 65V39m0 0q-12-11-9-17 10 3 12 13 2-12 11-13 1 10-11 17" fill="none" stroke="#4e987b" strokeWidth="3" strokeLinecap="round"/>
   </svg>;
-  if (key === "greece") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Greek island house and blue dome">
-    <path d="M18 65V38h64v27Z" fill="#fffdf5" stroke="currentColor" strokeWidth="2"/>
-    <path d="M34 38a16 16 0 0 1 32 0" fill="#83b9cc" stroke="currentColor" strokeWidth="2"/>
-    <path d="M45 65V48h11v17M12 66h76" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
-    <path d="M8 20q9-8 18 0m-9 5q9-8 18 0" fill="none" stroke="#6ba9bb" strokeWidth="2" strokeLinecap="round"/>
-    <circle cx="79" cy="16" r="7" fill="#f1d17c"/>
-  </svg>;
-  if (key === "portugal") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Portuguese tiled facade">
-    <path d="M22 65V19h56v46Z" fill="#e7d7b6" stroke="currentColor" strokeWidth="2"/>
-    <path d="M31 28h10v10H31zm28 0h10v10H59zM31 47h10v10H31zm28 0h10v10H59z" fill="#83b9cc" stroke="currentColor" strokeWidth="1.5"/>
-    <path d="M45 65V44h10v21M16 65h68" stroke="currentColor" strokeWidth="2.5"/>
-  </svg>;
-  if (key === "southkorea") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Korean traditional pavilion">
-    <path d="M22 34h56l-7 8H29Z" fill="#c87f75" stroke="currentColor" strokeWidth="2"/>
-    <path d="M31 31q19-22 38 0M25 34q25-14 50 0" fill="none" stroke="currentColor" strokeWidth="2.5"/>
-    <path d="M33 42v22m34-22v22M26 65h48M43 44v20m14-20v20" stroke="currentColor" strokeWidth="2.5"/>
-    <path d="M50 8v12m-6-6h12" stroke="#d59a68" strokeWidth="2" strokeLinecap="round"/>
-  </svg>;
+  if (key === "italy") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Roman Colosseum"><path d="M13 29Q50 4 87 29v37H13Z" fill="#d8ad7c" stroke="currentColor" strokeWidth="2.5"/><path d="M20 34v31m15-31v31m15-31v31m15-31v31m15-31v31" stroke="currentColor" strokeWidth="2"/><path d="M20 45q7-13 15 0v20m0-20q7-13 15 0v20m0-20q7-13 15 0v20m0-20q7-13 15 0v20" fill="none" stroke="currentColor" strokeWidth="2"/><path d="M8 66h84" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/></svg>;
+  if (key === "greece") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Greek island house and blue dome"><path d="M18 65V38h64v27Z" fill="#fffdf5" stroke="currentColor" strokeWidth="2"/><path d="M34 38a16 16 0 0 1 32 0" fill="#83b9cc" stroke="currentColor" strokeWidth="2"/><path d="M45 65V48h11v17M12 66h76" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/><path d="M8 20q9-8 18 0m-9 5q9-8 18 0" fill="none" stroke="#6ba9bb" strokeWidth="2" strokeLinecap="round"/><circle cx="79" cy="16" r="7" fill="#f1d17c"/></svg>;
+  if (key === "portugal") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Portuguese tiled facade"><path d="M22 65V19h56v46Z" fill="#e7d7b6" stroke="currentColor" strokeWidth="2"/><path d="M31 28h10v10H31zm28 0h10v10H59zM31 47h10v10H31zm28 0h10v10H59z" fill="#83b9cc" stroke="currentColor" strokeWidth="1.5"/><path d="M45 65V44h10v21M16 65h68" stroke="currentColor" strokeWidth="2.5"/></svg>;
+  if (key === "southkorea") return <svg className="stamp-art" viewBox="0 0 100 76" aria-label="Korean traditional pavilion"><path d="M22 34h56l-7 8H29Z" fill="#c87f75" stroke="currentColor" strokeWidth="2"/><path d="M31 31q19-22 38 0M25 34q25-14 50 0" fill="none" stroke="currentColor" strokeWidth="2.5"/><path d="M33 42v22m34-22v22M26 65h48M43 44v20m14-20v20" stroke="currentColor" strokeWidth="2.5"/><path d="M50 8v12m-6-6h12" stroke="#d59a68" strokeWidth="2" strokeLinecap="round"/></svg>;
   return <svg className="stamp-art" viewBox="0 0 100 76" aria-label={country + " travel emblem"}>
-    <circle cx="50" cy="38" r="26" fill="#fffdf5" fillOpacity=".45" stroke="currentColor" strokeWidth="2.5"/>
-    <path d="M24 38h52M50 12c-15 13-15 39 0 52m0-52c15 13 15 39 0 52" fill="none" stroke="currentColor" strokeWidth="2"/>
-    <path d="m76 12 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z" fill="#e4bc69" stroke="currentColor" strokeWidth="1"/>
+    <circle cx="50" cy="38" r="26" fill="#fffdf5" fillOpacity=".45" stroke="currentColor" strokeWidth="2.5"/><path d="M24 38h52M50 12c-15 13-15 39 0 52m0-52c15 13 15 39 0 52" fill="none" stroke="currentColor" strokeWidth="2"/><path d="m76 12 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z" fill="#e4bc69" stroke="currentColor" strokeWidth="1"/>
   </svg>;
 }
 function Passport({ trips, profile, embedded = false }: { trips: Trip[]; profile: ProfileData; embedded?: boolean }) {
@@ -715,7 +723,7 @@ function Passport({ trips, profile, embedded = false }: { trips: Trip[]; profile
   return <div className={embedded ? "screen passport-screen world-embedded" : "screen passport-screen"}>
     {!embedded && <AppHeader title="Passport" eyebrow="BON VOYAGE" action={<button className="round-button"><Icon name="share"/></button>}/>}
     <button className={`passport-book ${open ? "open" : ""}`} onClick={() => setOpen(!open)} aria-label={open ? "Close passport" : "Open passport"}>
-      <div className="passport-cover"><div className="passport-emblem">✦<Icon name="globe" size={42}/></div><h2>BON VOYAGE</h2><p>PASSPORT</p><small>Every journey deserves a story</small></div>
+      <div className="passport-cover"><div className="passport-emblem">✦<Icon name="globe" size={42}/></div><h2>BON VOYAGE</h2><p>PASSPORT</p><small className="passport-tagline">Every journey{"\n"}deserves a story</small></div>
       <div className="passport-page"><p>PROPERTY OF</p><h2>{profile.name}</h2><span>TRAVELLER · STORYTELLER</span><div className="passport-code">BV 08 12 28</div></div>
     </button>
     <p className="tap-hint">{open ? "Tap to close passport" : "Tap to open your passport"}</p>
@@ -751,7 +759,7 @@ function Passport({ trips, profile, embedded = false }: { trips: Trip[]; profile
         </div>
         <p className="eyebrow coral">PASSPORT ENTRY</p>
         <h2>{selectedStamp.name}</h2>
-        <p>{selectedStamp.tripCount} {selectedStamp.tripCount === 1 ? "trip" : "trips"} recorded in {selectedStamp.country}. Every visit adds another story to your collection.</p>
+        <p className="passport-copy"><strong>{getPassportMeta(selectedStamp.country).greeting}</strong>{" "}{selectedStamp.tripCount} {selectedStamp.tripCount === 1 ? "trip" : "trips"} recorded in {selectedStamp.country}. {getPassportMeta(selectedStamp.country).sentence}</p>
       </div>
     </div>}
   </div>;
@@ -1035,10 +1043,18 @@ function MemoryEditor({ memory, onSave, onClose }: { memory: Memory; onSave: (it
   </div>;
 }
 
+const picnicTemplate = "Rustic Picnic Collage";
+const picnicFrames = [
+  { x: 27.8, y: 13.68, width: 43.9, height: 22.9 },
+  { x: 27.8, y: 39.05, width: 43.9, height: 22.9 },
+  // Keep the artwork's lettering visible over the bottom of the third frame.
+  { x: 27.8, y: 64.35, width: 43.9, height: 19.1 },
+];
+
 const scrapbookTemplates = [
   "Photo Dump · Aesthetic Grid",
   "Photo Dump · Torn Paper",
-  "Rustic Picnic Collage",
+  picnicTemplate,
   "Vintage Postcard",
   "Summer Memories",
   "Film Camera Diary",
@@ -1048,8 +1064,9 @@ const scrapbookTemplates = [
 
 const scrapbookTemplatePreviews: Record<string, string> = {
   "Photo Dump · Aesthetic Grid": "/assets/template-photo-dump-grid.webp",
-  "Photo Dump · Torn Paper": "/assets/template-photo-dump-torn.webp",
-  "Rustic Picnic Collage": "/assets/template-rustic-picnic.webp",
+  "Photo Dump · Torn Paper": "/assets/scrapbook-torn-paper.png",
+  [picnicTemplate]: "/assets/scrapbook-picnic-preview.png",
+  "Vintage Postcard": "/assets/scrapbook-vintage-postcard.png",
 };
 
 type TemplateLayout = {
@@ -1091,15 +1108,22 @@ function makeScrapbookTemplateLayout(trip: Trip, memories: Memory[], template: s
       { id: makeId("sticker"), type: "sticker", value: "♥", x: 82, y: 82, rotate: -10 },
     ],
   };
-  if (template === "Rustic Picnic Collage") return {
-    background: "paper", format: "page",
+  if (template === picnicTemplate) return {
+    background: "picnic", format: "page",
+    items: memories
+      .filter(memory => memory.mediaType !== "video" && hasUsablePhoto(memory.media))
+      .slice(0, picnicFrames.length)
+      .map((memory, index) => ({
+        ...photo(memory, index, picnicFrames[index].x, picnicFrames[index].y),
+        picnicFrame: index,
+      })),
+  };
+  if (template === "Vintage Postcard") return {
+    background: "paper", format: "story",
     items: [
-      text(trip.country.toUpperCase(), 6, 5, "country"), text("A little picnic of memories", 6, 12, "title"),
-      ...(photos[0] ? [photo(photos[0], 0, 5, 27, -3)] : []),
-      ...(photos[1] ? [photo(photos[1], 1, 57, 19, 2)] : []),
-      ...(photos[2] ? [photo(photos[2], 2, 57, 48, -2)] : []),
-      ...(photos[3] ? [photo(photos[3], 3, 25, 69, 3)] : []),
-      { id: makeId("sticker"), type: "sticker", value: "✿", x: 84, y: 83, rotate: 8 },
+      text(trip.country.toUpperCase(), 8, 7, "country"),
+      text(trip.name, 8, 12, "title"),
+      ...photos.slice(0, 2).map((memory, index) => photo(memory, index, 8 + index * 44, 76, index ? 3 : -3)),
     ],
   };
   return {
@@ -1113,50 +1137,16 @@ function makeScrapbookTemplateLayout(trip: Trip, memories: Memory[], template: s
 
 
 
-function MagicBuilder({ trip, close, save }: { trip: Trip; close: () => void; save: (scrapbook: ScrapbookData) => void }) {
-  const [selected, setSelected] = useState(trip.memories.map(item => item.id));
-  const [template, setTemplate] = useState(trip.scrapbook?.template || "Vintage Postcard");
-  const [description, setDescription] = useState("");
-  const [generated, setGenerated] = useState(false);
-  const picked = trip.memories.filter(item => selected.includes(item.id));
-  const suggestedStory = `${trip.destination} unfolded in small, unforgettable scenes${description ? ` — ${description.toLowerCase()}` : ""}. ${picked.map(item => item.caption).join(", ")}. These are editable local suggestions assembled from your own notes; no external AI service is connected.`;
-  const [story, setStory] = useState("");
-  const generate = () => { setStory(suggestedStory); setGenerated(true); };
-  return <div className="full-screen builder-screen">
-    <div className="builder-nav"><button onClick={close}><Icon name="back"/></button><div><p>Magic scrapbook</p><span>Local template assistant</span></div><button disabled={!generated} onClick={() => {
-        const layout = makeScrapbookTemplateLayout(trip, picked, template);
-        save({ mode: "magic", template, title: `${trip.destination} — a travel story`, story, background: layout.background, format: layout.format, items: layout.items });
-      }}>Save</button></div>
-    <div className="builder-scroll">
-      <p className="eyebrow coral">STEP 1 · CHOOSE MEMORIES</p><h2>Select the moments to include</h2>
-      <div className="memory-picker">{trip.memories.map((item, index) => <button className={selected.includes(item.id) ? "selected" : ""} onClick={() => setSelected(selected.includes(item.id) ? selected.filter(id => id !== item.id) : [...selected, item.id])} key={item.id}><Photo quadrant={(trip.quadrant + index) % 4} src={item.mediaType === "image" ? item.media : undefined}/><span><Icon name="check" size={14}/></span><b>{item.caption}</b></button>)}</div>
-      <p className="eyebrow coral">STEP 2 · PICK A LOOK</p><div className="template-picker">{scrapbookTemplates.map((item, index) => <button className={`${template === item ? "selected" : ""} template-${index}`} onClick={() => setTemplate(item)} key={item}><i style={scrapbookTemplatePreviews[item] ? { backgroundImage: `url(${scrapbookTemplatePreviews[item]})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}/><span>{item}</span></button>)}</div>
-      <label className="builder-label">A few words about this trip<textarea value={description} onChange={event => setDescription(event.target.value)} placeholder="Rainy nights, tiny cafes, and getting happily lost..."/></label>
-      {!generated ? <button className="magic-generate" onClick={generate} disabled={!picked.length}><Icon name="spark"/> Create editable suggestions</button> : <div className="generated-story"><span><Icon name="spark" size={16}/> Locally generated suggestion</span><input value={`${trip.destination} — a travel story`} readOnly/><textarea value={story} onChange={event => setStory(event.target.value)}/><p>No external AI is connected. Edit anything before saving.</p></div>}
-    </div>
-  </div>;
-}
-
 function DiyBuilder({ trip, close, save }: { trip: Trip; close: () => void; save: (scrapbook: ScrapbookData) => void }) {
-  const savedDiy = trip.scrapbook?.mode === "diy" ? trip.scrapbook : undefined;
-  const initialItems: ScrapbookData["items"] = [
-    { id: makeId("country"), type: "text", value: trip.country.toUpperCase(), x: 8, y: 12, rotate: 0, style: "country" },
-    { id: makeId("trip-title"), type: "text", value: trip.name, x: 8, y: 18, rotate: 0, style: "title" },
-    ...trip.memories.slice(0, 2).map((item, index) => ({
-      id: item.id,
-      type: "photo" as const,
-      value: item.media || "q" + ((trip.quadrant + index) % 4),
-      x: index === 0 ? 8 : 54,
-      y: index === 0 ? 33 : 62,
-      rotate: index ? 5 : -4,
-    })),
-  ];
-  const [items, setItems] = useState<ScrapbookData["items"]>(() => savedDiy ? savedDiy.items : initialItems);
-  const [background, setBackground] = useState(savedDiy?.background || "paper");
-  const [format, setFormat] = useState<"story" | "page">(savedDiy?.format || "story");
-  const [template, setTemplate] = useState(savedDiy?.template || "Vintage Postcard");
+  const saved = trip.scrapbook;
+  const [template, setTemplate] = useState(saved?.template || "Vintage Postcard");
+  const [items, setItems] = useState<ScrapbookData["items"]>(
+    () => saved?.items ?? makeScrapbookTemplateLayout(trip, trip.memories, template).items,
+  );
+  const [background, setBackground] = useState(saved?.background || "paper");
+  const [format, setFormat] = useState<"story" | "page">(saved?.format || "story");
   const [selected, setSelected] = useState<string | null>(null);
-  const [text, setText] = useState(savedDiy?.story || "");
+  const [text, setText] = useState(saved?.story || "");
   const [sharing, setSharing] = useState(false);
   const [shareNotice, setShareNotice] = useState("");
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -1174,7 +1164,16 @@ function DiyBuilder({ trip, close, save }: { trip: Trip; close: () => void; save
 
   const addItem = (type: "photo" | "text" | "sticker" | "tape", value: string) => {
     const id = makeId(type);
-    setItems(current => [...current, { id, type, value, x: 35, y: 42, rotate: type === "tape" ? -8 : 0 }]);
+    setItems(current => {
+      if (type === "photo" && background === "picnic") {
+        const index = picnicFrames.findIndex((_, frameIndex) => !current.some(item => item.picnicFrame === frameIndex));
+        if (index !== -1) {
+          const { x, y } = picnicFrames[index];
+          return [...current, { id, type, value, x, y, rotate: 0, picnicFrame: index }];
+        }
+      }
+      return [...current, { id, type, value, x: 35, y: 42, rotate: type === "tape" ? -8 : 0 }];
+    });
     setSelected(id);
   };
 
@@ -1193,19 +1192,30 @@ function DiyBuilder({ trip, close, save }: { trip: Trip; close: () => void; save
     setSharing(true);
     setShareNotice("");
     try {
+      const exportWidth = 1080;
+      const exportHeight = format === "story" ? 1920 : 1350;
+      const useFullSizeCanvas = background === "picnic";
       const rendered = await html2canvas(target, {
         backgroundColor: null,
-        scale: 1080 / target.clientWidth,
+        scale: useFullSizeCanvas ? 1 : exportWidth / target.clientWidth,
         useCORS: true,
         allowTaint: false,
         logging: false,
-        onclone: clonedDocument => {
-          clonedDocument.querySelector(".diy-canvas")?.classList.add("is-exporting");
+        onclone: (_clonedDocument, clonedCanvas) => {
+          clonedCanvas.classList.add("is-exporting");
+          if (useFullSizeCanvas) {
+            Object.assign(clonedCanvas.style, {
+              width: exportWidth + "px",
+              height: exportHeight + "px",
+              borderRadius: "0",
+              boxShadow: "none",
+            });
+          }
         },
       });
       const exportCanvas = document.createElement("canvas");
-      exportCanvas.width = 1080;
-      exportCanvas.height = format === "story" ? 1920 : 1350;
+      exportCanvas.width = exportWidth;
+      exportCanvas.height = exportHeight;
       const context = exportCanvas.getContext("2d");
       if (!context) throw new Error("Image export is not supported in this browser.");
       context.drawImage(rendered, 0, 0, exportCanvas.width, exportCanvas.height);
@@ -1291,8 +1301,8 @@ function DiyBuilder({ trip, close, save }: { trip: Trip; close: () => void; save
     </div>
 
     <div className="template-picker diy-template-picker" role="group" aria-label="Scrapbook templates">
-      {scrapbookTemplates.map((item, index) => <button type="button" className={`${template === item ? "selected" : ""} template-${index}`} key={item} onClick={() => applyTemplate(item)}>
-        <i style={scrapbookTemplatePreviews[item] ? { backgroundImage: `url(${scrapbookTemplatePreviews[item]})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}/>
+      {scrapbookTemplates.map((item, index) => <button type="button" className={`${template === item ? "selected" : ""} template-${index}`} key={item} aria-pressed={template === item} onClick={() => applyTemplate(item)}>
+        <i aria-hidden="true" style={scrapbookTemplatePreviews[item] ? { backgroundImage: `url(${scrapbookTemplatePreviews[item]})` } : undefined}/>
         <span>{item}</span>
       </button>)}
     </div>
@@ -1316,58 +1326,70 @@ function DiyBuilder({ trip, close, save }: { trip: Trip; close: () => void; save
         onPointerLeave={() => { drag.current = null; }}
         aria-label={format === "story" ? "Instagram Story canvas, 9 by 16" : "Scrapbook page canvas"}
       >
-        {items.map((item, itemIndex) => <button
-          type="button"
-          key={item.id}
-          className={"diy-item diy-item-" + item.type + " diy-item-index-" + itemIndex
-            + (item.type === "text" ? " diy-item-text-" + (item.style || "normal") : "")
-            + (selected === item.id ? " selected" : "")}
-          style={{
-            left: item.x + "%",
-            top: item.y + "%",
-            transform: "rotate(" + item.rotate + "deg)",
-          }}
-          onPointerDown={event => {
-            event.preventDefault();
-            const rect = event.currentTarget.parentElement!.getBoundingClientRect();
-            drag.current = {
-              id: item.id,
-              dx: ((event.clientX - event.currentTarget.getBoundingClientRect().left) / rect.width) * 100,
-              dy: ((event.clientY - event.currentTarget.getBoundingClientRect().top) / rect.height) * 100,
-            };
-            setSelected(item.id);
-            event.currentTarget.setPointerCapture(event.pointerId);
-          }}
-        >
-          {item.type === "photo"
-            ? item.value.startsWith("q")
-              ? <Photo quadrant={Number(item.value.slice(1))}/>
-              : <Photo src={item.value} alt="Travel memory" fallbackLabel="PHOTO"/>
-            : item.type === "sticker"
-              ? item.value
-              : item.type === "tape"
-                ? ""
-                : <span className="diy-text-content">{item.value}</span>}
-          {item.type === "photo" && <span>{trip.memories.find(memory => memory.id === item.id)?.caption || "wish you were here"}</span>}
-        </button>)}
+        {items.map((item, itemIndex) => {
+          const frame = item.picnicFrame === undefined ? undefined : picnicFrames[item.picnicFrame];
+          const caption = item.type === "photo" ? trip.memories.find(memory => memory.id === item.id)?.caption : undefined;
+          return <button
+            type="button"
+            key={item.id}
+            className={"diy-item diy-item-" + item.type + " diy-item-index-" + itemIndex
+              + (item.type === "text" ? " diy-item-text-" + (item.style || "normal") : "")
+              + (frame ? " diy-item-picnic-frame" : "")
+              + (selected === item.id ? " selected" : "")}
+            aria-label={frame ? caption || "Scrapbook photo" : undefined}
+            style={{
+              left: item.x + "%",
+              top: item.y + "%",
+              transform: "rotate(" + item.rotate + "deg)",
+              ...(frame && {
+                width: frame.width + "%",
+                height: frame.height + "%",
+                backgroundImage: `url(${JSON.stringify(item.value)})`,
+              }),
+            }}
+            onPointerDown={event => {
+              event.preventDefault();
+              const rect = event.currentTarget.parentElement!.getBoundingClientRect();
+              drag.current = {
+                id: item.id,
+                dx: ((event.clientX - event.currentTarget.getBoundingClientRect().left) / rect.width) * 100,
+                dy: ((event.clientY - event.currentTarget.getBoundingClientRect().top) / rect.height) * 100,
+              };
+              setSelected(item.id);
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+          >
+            {item.type === "photo" && !frame && <>
+              {item.value.startsWith("q")
+                ? <Photo quadrant={Number(item.value.slice(1))}/>
+                : <Photo src={item.value} alt="Travel memory" fallbackLabel="PHOTO"/>}
+              <span>{caption || "wish you were here"}</span>
+            </>}
+            {item.type === "sticker" && item.value}
+            {item.type === "text" && <span className="diy-text-content">{item.value}</span>}
+          </button>;
+        })}
         <div className="diy-brand-mark">MADE WITH BON VOYAGE <span>✦</span></div>
       </div>
     </div>
 
     <div className="diy-controls">
-      <div>{["paper", "sky", "lavender", "blush", "sage"].map(color => <button
-        type="button"
-        className={"swatch swatch-" + color + (background === color ? " active" : "")}
-        key={color}
-        onClick={() => setBackground(color)}
-        aria-label={color + " background"}
-      />)}</div>
+      <div>{["paper", "sky", "lavender", "blush", "sage"].map(color => {
+        const swatchBackground = color === "paper" && template === picnicTemplate ? "picnic" : color;
+        return <button
+          type="button"
+          className={"swatch swatch-" + color + (background === swatchBackground || background === color ? " active" : "")}
+          key={color}
+          onClick={() => setBackground(swatchBackground)}
+          aria-label={color + " background"}
+        />;
+      })}</div>
       <input value={text} onChange={event => setText(event.target.value)} placeholder="Type a caption, then tap Text" aria-label="New text caption"/>
     </div>
     {shareNotice && <p className="diy-share-status" role="status" aria-live="polite">{shareNotice}</p>}
   </div>;
 }
-function Scrapbook({ trip, close, openStory }: { trip?: Trip; close: () => void; openStory: () => void }) {
+function Scrapbook({ trip, close, editScrapbook }: { trip?: Trip; close: () => void; editScrapbook: () => void }) {
   const [page, setPage] = useState(0);
   const [view, setView] = useState<"book" | "page">("book");
   const memories = trip?.memories || [];
@@ -1473,7 +1495,7 @@ function Scrapbook({ trip, close, openStory }: { trip?: Trip; close: () => void;
       <div>{Array.from({ length: Math.ceil(totalPages / step) }, (_, index) => <i key={index} className={Math.floor(pageIndex / step) === index ? "active" : ""}/>)}</div>
       <button onClick={() => setPage(Math.min(totalPages - step, pageIndex + step))} disabled={pageIndex + step >= totalPages}><Icon name="arrow"/></button>
     </div>
-    <button className="ai-button" onClick={openStory}><Icon name="spark"/> {saved ? "Edit scrapbook" : "Create my travel story"}</button>
+    <button className="ai-button" onClick={editScrapbook}><Icon name="edit"/> {saved ? "Edit scrapbook" : "Create scrapbook"}</button>
   </div>;
 }
 
@@ -1490,12 +1512,7 @@ function ModalSheet({ modal, close }: { modal: Exclude<Modal, null>; close: () =
       ["folder","Create a collection","Gather your favorite memories.","blue"],
     ].map(([icon,title,sub,color]) => <button className={`create-option ${color}`} key={title} onClick={save}><span><Icon name={icon}/></span><div><b>{title}</b><small>{sub}</small></div><Icon name="arrow"/></button>)}
   </div></div>;
-  if (modal === "story") return <div className="modal-layer"><div className="story-modal">
-    <button className="close-float" onClick={close}><Icon name="close"/></button><span className="ai-orb"><Icon name="spark" size={32}/></span><p className="eyebrow coral">BON VOYAGE AI</p><h2>Your Tokyo story<br/>is ready</h2><p className="story-copy">“Tokyo arrived all at once — in a rush of lantern light, warm bowls of ramen, and the quiet kindness of strangers…”</p>
-    <div className="story-preview"><Photo quadrant={0}/><Photo quadrant={3}/><span>3 days · 18 memories</span></div>
-    <button className="primary-button" onClick={save}>Preview & edit story <Icon name="arrow"/></button><button className="text-button" onClick={close}>Maybe later</button>
-  </div></div>;
-  const meta = modal === "trip" ? ["Plan a new escape","New trip","Tokyo Adventure","Tokyo, Japan"] : modal === "memory" ? ["SAVE THE MOMENT","Add a memory","A perfect evening...","Tokyo Adventure"] : modal === "collection" ? ["ORGANIZE YOUR STORY","New collection","Summer Adventures","Choose a cover color"] : ["YOUR DETAILS","Edit profile","Alex Morgan","London, UK"];
+  const meta = modal === "trip" ? ["Plan a new escape","New trip","Tokyo Adventure","Tokyo, Japan"] : modal === "memory" ? ["SAVE THE MOMENT","Add a memory","A perfect evening...","Tokyo Adventure"] : modal === "collection" ? ["ORGANIZE YOUR STORY","New collection","Summer Adventures","Choose a cover color"] : ["YOUR DETAILS","Edit profile",initialData.profile.name,initialData.profile.home];
   return <div className="modal-layer"><div className="form-sheet"><div className="handle"/><div className="sheet-title"><div><p className="eyebrow coral">{meta[0]}</p><h2>{meta[1]}</h2></div><button onClick={close}><Icon name="close"/></button></div>
     {modal === "trip" && <Photo quadrant={0} className="form-cover"/>}
     {modal === "memory" && <div className="upload-box"><Icon name="camera" size={28}/><b>Add photos or video</b><span>Tap to browse your library</span></div>}
@@ -1543,11 +1560,6 @@ function ActionModal({ modal, close, setModal, data, activeTripId, chooseCreatio
     {data.trips.map(trip => <button type="button" className="create-option sage" key={trip.id} onClick={() => chooseCreationTrip(trip.id, modal === "pickStoryTrip" ? "story" : "scrapbook")}><span><Icon name="trips"/></span><div><b>{trip.name}</b><small>{trip.country} · {trip.memories.length} memories</small></div><Icon name="arrow"/></button>)}
     {!data.trips.length && <><p>Start a trip first to create your travel story.</p><button className="primary-button" onClick={() => setModal("trip")}>Start a new trip</button></>}
   </div></div>;
-  if (modal === "scrapbookMode") return <div className="modal-layer"><div className="bottom-sheet"><div className="handle"/><div className="sheet-title"><div><p className="eyebrow coral">CREATE A SCRAPBOOK</p><h2>Choose your canvas</h2></div><button onClick={close}><Icon name="close"/></button></div>
-    <button className="mode-card magic-mode" onClick={() => setModal("magic")}><span><Icon name="spark" size={27}/></span><div><h3>Magic scrapbook</h3><p>Use a local template assistant to arrange selected memories and suggest editable text.</p><small>No external AI connected</small></div><Icon name="arrow"/></button>
-    <button className="mode-card diy-mode" onClick={() => setModal("diy")}><span><Icon name="edit" size={27}/></span><div><h3>DIY scrapbook</h3><p>Drag photos, add text, stickers, tape, and build every page yourself.</p><small>Fully customizable</small></div><Icon name="arrow"/></button>
-  </div></div>;
-  if (modal === "story") return <div className="modal-layer"><div className="story-modal"><button className="close-float" onClick={close}><Icon name="close"/></button><span className="ai-orb"><Icon name="spark" size={32}/></span><p className="eyebrow coral">LOCAL STORY ASSISTANT</p><h2>Your travel story<br/>is ready to shape</h2><p className="story-copy">Choose Magic for editable template suggestions or DIY to arrange every piece yourself.</p><button className="primary-button" onClick={() => setModal("scrapbookMode")}>Choose a creation mode <Icon name="arrow"/></button></div></div>;
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.currentTarget).entries());
@@ -1573,7 +1585,7 @@ function ActionModal({ modal, close, setModal, data, activeTripId, chooseCreatio
       <label>Destination<input name="destination" required placeholder="Tokyo"/></label>
       <label>Country<input name="country" required placeholder="Japan"/></label>
       <div className="date-row"><label>Start date<input name="startDate" required type="date"/></label><label>End date<input name="endDate" required type="date"/></label></div>
-      <label>Travel companions<input name="companions" placeholder="Maya, Theo (optional)"/></label>
+      <label>Travel companions<input name="companions" placeholder={exampleTravelCompanions}/></label>
       <label>Status<select name="status"><option>Upcoming</option><option>Ongoing</option><option>Past</option></select></label>
     </>}
     {modal === "memory" && <>
@@ -1665,6 +1677,7 @@ export default function App() {
     if (!activeTrip) return;
     updateTrip({ ...activeTrip, scrapbook: value });
     setModal(null);
+    setJournalId(null);
     setScrapbook(true);
   };
   const addTrip = (trip: Trip) => {
@@ -1688,7 +1701,7 @@ export default function App() {
   const removeWishlistCountry = (id: string) => setData(current => ({ ...current, wishlist: current.wishlist.filter(item => item.id !== id) }));
   return <main className="app-shell">
     <div className="phone">
-      {!scrapbook && !journalTrip && !modal?.match(/^(magic|diy|storyTemplates)$/) && <>
+      {!scrapbook && !journalTrip && modal !== "diy" && modal !== "storyTemplates" && <>
         <div className="content">
           {tab === "home" && <Home data={data} open={open} setTab={setTab} openJournal={openJournal} openScrapbook={openTripScrapbook}/>}
           {tab === "trips" && <Trips trips={data.trips} open={open} openJournal={openJournal}/>}
@@ -1713,12 +1726,11 @@ export default function App() {
           onToggleMemory={memoryId => toggleCollectionMemory(activeCollection.id, memoryId)}
         />}
       </>}
-      {journalTrip && <Journal trip={journalTrip} onBack={() => setJournalId(null)} onUpdate={updateTrip} onDelete={() => { setData(current => ({ ...current, trips: current.trips.filter(trip => trip.id !== journalTrip.id) })); setJournalId(null); }} addMemory={() => { setActiveTripId(journalTrip.id); setModal("memory"); }} createScrapbook={() => { setActiveTripId(journalTrip.id); if (journalTrip.scrapbook) { setScrapbook(true); setJournalId(null); } else setModal("scrapbookMode"); }} createStory={() => { setActiveTripId(journalTrip.id); setJournalId(null); setModal("storyTemplates"); }}/>}
-      {scrapbook && <Scrapbook trip={activeTrip} close={() => setScrapbook(false)} openStory={() => setModal("scrapbookMode")}/>}
-      {modal === "magic" && activeTrip && <MagicBuilder trip={activeTrip} close={() => setModal("scrapbookMode")} save={saveScrapbook}/>}
-      {modal === "diy" && activeTrip && <DiyBuilder trip={activeTrip} close={() => setModal("scrapbookMode")} save={saveScrapbook}/>}
+      {journalTrip && <Journal trip={journalTrip} onBack={() => setJournalId(null)} onUpdate={updateTrip} onDelete={() => { setData(current => ({ ...current, trips: current.trips.filter(trip => trip.id !== journalTrip.id) })); setJournalId(null); }} addMemory={() => { setActiveTripId(journalTrip.id); setModal("memory"); }} createScrapbook={() => { setActiveTripId(journalTrip.id); if (journalTrip.scrapbook) { setScrapbook(true); setJournalId(null); } else setModal("diy"); }} createStory={() => { setActiveTripId(journalTrip.id); setJournalId(null); setModal("storyTemplates"); }}/>}
+      {scrapbook && <Scrapbook trip={activeTrip} close={() => setScrapbook(false)} editScrapbook={() => setModal("diy")}/>}
+      {modal === "diy" && activeTrip && <DiyBuilder trip={activeTrip} close={() => setModal(null)} save={saveScrapbook}/>}
       {modal === "storyTemplates" && activeTrip && <div className="full-screen builder-screen ts-story-screen"><TravelScrapbook photos={storyPhotos} title={activeTrip.instagramStory?.title || (activeTrip.destination + " photo dump")} location={[activeTrip.destination, activeTrip.country].filter(Boolean).join(", ")} date={storyDate} saved={activeTrip.instagramStory} onClose={() => { setModal(null); setJournalId(activeTrip.id); }} onSave={saveInstagramStory}/></div>}
-      {modal && !["magic", "diy", "storyTemplates"].includes(modal) && <ActionModal modal={modal} close={() => setModal(null)} setModal={setModal} data={data} activeTripId={activeTripId} chooseCreationTrip={(id, kind) => { setActiveTripId(id); setJournalId(null); setScrapbook(false); setShowAllPlaces(false); setActiveCollectionId(null); setModal(kind === "story" ? "storyTemplates" : "scrapbookMode"); }} addTrip={addTrip} addMemory={addMemory} addCollection={collection => setData(current => ({ ...current, collections: [...current.collections, { ...collection, memoryIds: [] }] }))} addPlace={place => setData(current => ({ ...current, places: [...current.places, place] }))} updateProfile={profile => setData(current => ({ ...current, profile }))}/>}
+      {modal && modal !== "diy" && modal !== "storyTemplates" && <ActionModal modal={modal} close={() => setModal(null)} setModal={setModal} data={data} activeTripId={activeTripId} chooseCreationTrip={(id, kind) => { setActiveTripId(id); setJournalId(null); setScrapbook(false); setShowAllPlaces(false); setActiveCollectionId(null); setModal(kind === "story" ? "storyTemplates" : "diy"); }} addTrip={addTrip} addMemory={addMemory} addCollection={collection => setData(current => ({ ...current, collections: [...current.collections, { ...collection, memoryIds: [] }] }))} addPlace={place => setData(current => ({ ...current, places: [...current.places, place] }))} updateProfile={profile => setData(current => ({ ...current, profile }))}/>}
       {stampAward && <div className="stamp-award"><div className="award-stamp"><span>NEW ENTRY</span><b>✦</b><h3>{stampAward}</h3></div><div><p>Passport stamp awarded!</p><span>Your first {stampAward} trip has a new stamp.</span></div></div>}
     </div>
   </main>;
